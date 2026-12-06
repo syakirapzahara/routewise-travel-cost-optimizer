@@ -1,0 +1,33 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.DotSettings.user
+
+# Build output
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+
+# Rider / VS Code
+.idea/
+.vscode/
+
+# Local config & secrets
+appsettings.Development.json
+appsettings.*.local.json
+*.env
+secrets.json
+
+# SQL Server local db
+*.mdf
+*.ldf
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node (frontend tooling, if added later)
+node_modules/

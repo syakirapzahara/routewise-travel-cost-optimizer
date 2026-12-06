@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- No framework/web dependencies: pure domain + algorithm. -->
+  </PropertyGroup>
+
+</Project>
