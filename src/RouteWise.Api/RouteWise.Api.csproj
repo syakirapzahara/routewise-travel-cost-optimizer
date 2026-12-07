@@ -1,7 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\RouteWise.Core\RouteWise.Core.csproj" />
+    <ProjectReference Include="..\RouteWise.Application\RouteWise.Application.csproj" />
     <ProjectReference Include="..\RouteWise.Infrastructure\RouteWise.Infrastructure.csproj" />
   </ItemGroup>
 

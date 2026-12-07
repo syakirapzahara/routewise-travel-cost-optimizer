@@ -32,19 +32,39 @@ door-to-door **cost**, **travel time**, or **number of transfers**.
 ```
 routewise/
 ├─ src/
-│  ├─ RouteWise.Api/        # ASP.NET Core Web API (HTTP layer)
-│  ├─ RouteWise.Core/       # Domain models + routing algorithm (no framework deps)
-│  └─ RouteWise.Infrastructure/  # EF Core, data sources, repositories
+│  ├─ RouteWise.Api/            # ASP.NET Core MVC controllers (HTTP layer)
+│  ├─ RouteWise.Application/    # Services the API calls (thin orchestration)
+│  ├─ RouteWise.Core/           # Domain model + routing algorithm (no framework deps)
+│  └─ RouteWise.Infrastructure/ # EF Core DbContext, entities, repositories, seed
 ├─ tests/
-│  └─ RouteWise.Core.Tests/ # Unit tests for the routing engine
-├─ frontend/                # Static HTML/Bootstrap/Leaflet client
-└─ docs/                    # Architecture notes, data-quality policy
+│  └─ RouteWise.Core.Tests/     # Unit tests for the routing engine
+├─ frontend/                    # Static HTML/Bootstrap/Leaflet client (planned)
+└─ docs/                        # Architecture notes, data-quality policy
 ```
+
+## Layered architecture
+
+- **Core** — domain records + Dijkstra planner. No framework. Fully testable.
+- **Infrastructure** — EF Core `Place`/`Connection` tables, a repository that
+  builds the graph from SQL Server, and a one-time seeder.
+- **Application** — `JourneyService` loads the graph and runs the planner.
+- **Api** — MVC controllers (`PlacesController`, `JourneysController`) map
+  domain objects to response contracts.
+
+Dependencies point inward: Api → Application → Core, Infrastructure → Core.
+
+## API endpoints
+
+| Method | Route | Returns |
+|--------|-------|---------|
+| GET | `/api/places` | All places (map markers, origin/destination picks) |
+| GET | `/api/journeys/cheapest?from=JKT&to=DPS` | Cheapest journey with legs + fare tags |
 
 ## Status
 
-Early scaffold. Project structure, domain model, and static UI are in place.
-The routing engine and real data integration come next, built incrementally.
+Backend in place: SQL Server + EF Core data layer, repository/service/controller
+layers, a Dijkstra cheapest-path planner, and an honest seed network
+(Jakarta → Bali). Multi-criteria (Pareto) planner and the Leaflet frontend come next.
 
 ## Build (once the backend is implemented)
 
