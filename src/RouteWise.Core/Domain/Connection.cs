@@ -1,16 +1,21 @@
 namespace RouteWise.Core.Domain;
 
 /// <summary>
-/// A directed edge in the transport graph: one leg you can take from
-/// <see cref="FromPlaceId"/> to <see cref="ToPlaceId"/> on a single mode.
+/// A directed edge in the transport graph: one leg from <see cref="FromPlaceId"/>
+/// to <see cref="ToPlaceId"/> on a single mode.
+/// FareRupiah is nullable so <see cref="DataQuality.Unavailable"/> legs are never
+/// falsely priced as Rp 0 by the optimizer.
 /// </summary>
 public sealed record Connection(
     string FromPlaceId,
     string ToPlaceId,
     TransportMode Mode,
-    /// <summary>Fare in Indonesian Rupiah for this single leg.</summary>
-    decimal FareRupiah,
-    /// <summary>In-vehicle time for this leg.</summary>
+    decimal? FareRupiah,
     TimeSpan Duration,
-    /// <summary>How much we trust the fare on this leg.</summary>
-    DataQuality FareQuality);
+    DataQuality FareQuality,
+    string? Note = null,
+    string? FareSystem = null,
+    decimal? ContinuationFareRupiah = null,
+    IReadOnlyList<double[]>? Geometry = null,
+    IReadOnlyList<string>? ViaPlaceIds = null,
+    int BoardingBufferMinutes = 0);

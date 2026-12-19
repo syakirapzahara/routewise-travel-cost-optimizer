@@ -1,41 +1,45 @@
-using Microsoft.EntityFrameworkCore;
+using RouteWise.Api.Middleware;
 using RouteWise.Application;
-using RouteWise.Core.Routing;
+using RouteWise.Infrastructure;
 using RouteWise.Infrastructure.Persistence;
-using RouteWise.Infrastructure.Repositories;
-using RouteWise.Infrastructure.SeedData;
+using RouteWise.Infrastructure.Persistence.SeedData;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// --- MVC controllers (the API surface) ---
+// --- HTTP API, RFC 7807 ProblemDetails, Health Checks, CORS ---
 builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddHealthChecks();
 
 builder.Services.AddCors(options =>
-    options.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+    options.AddDefaultPolicy(policy =>
+        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
-// --- Database (SQL Server via EF Core) ---
-var connectionString = builder.Configuration.GetConnectionString("RouteWise")
-    ?? "Server=(localdb)\\MSSQLLocalDB;Database=RouteWise;Trusted_Connection=True;TrustServerCertificate=True;";
-builder.Services.AddDbContext<RouteWiseDbContext>(options =>
-    options.UseSqlServer(connectionString));
-
-// --- Dependency injection: repository, planner, service ---
-builder.Services.AddScoped<ITransportGraphRepository, TransportGraphRepository>();
-builder.Services.AddSingleton<IJourneyPlanner, CheapestJourneyPlanner>();
-builder.Services.AddScoped<IJourneyService, JourneyService>();
+// --- Clean Architecture Composition Root ---
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
-// Create + seed the database on startup (dev convenience).
+// Ensure & seed SQL Server on startup in Development
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<RouteWiseDbContext>();
     await DatabaseSeeder.SeedAsync(db);
 }
 
+app.UseExceptionHandler();
 app.UseCors();
 
-app.MapGet("/", () => Results.Ok(new { app = "RouteWise API", status = "ok" }));
+app.MapHealthChecks("/health");
+app.MapGet("/", () => Results.Ok(new
+{
+    app = "RouteWise API",
+    version = "2.0",
+    status = "ok",
+    endpoints = new[] { "/health", "/api/places", "/api/journeys/cheapest", "/api/journeys/plan" }
+}));
 app.MapControllers();
 
 app.Run();

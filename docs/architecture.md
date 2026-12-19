@@ -1,45 +1,32 @@
 # RouteWise — Architecture Notes
 
-## Layering
+## Strict Clean Architecture (Backend)
 
-RouteWise follows a clean, dependency-inward layout:
-
+```text
+RouteWise.Api ──▶ RouteWise.Application ──▶ RouteWise.Core ◀── RouteWise.Infrastructure
+   (HTTP)          (Use Cases + Cache)      (Domain + Ports      (EF Core + OSRM HTTP)
+                                             + Algorithms)
 ```
-RouteWise.Api  ──▶  RouteWise.Core  ◀──  RouteWise.Infrastructure
-     (HTTP)           (domain + algorithm)      (data sources)
-```
 
-- **Core** has no framework or web dependencies. It holds the domain model
-  (`Place`, `Connection`, `Journey`) and the routing algorithm. It is the part
-  that must be genuinely understood and is the easiest to unit-test.
-- **Infrastructure** builds the transport graph from data sources. Today that is
-  a hand-written seed slice; tomorrow it is GTFS + OpenStreetMap feeds, behind
-  the same interface.
-- **Api** is a thin HTTP layer. It maps domain objects to response contracts so
-  the wire format can change without touching the engine.
+- **RouteWise.Core**: Zero framework/web packages. Houses immutable domain records (`Place`, `Connection`, `Journey`, `HubType`, `TransportMode`, `DataQuality`), outbound ports (`ITransportGraphRepository`, `IRoadRoutingService`), and both `CheapestJourneyPlanner` and `ParetoJourneyPlanner`.
+- **RouteWise.Application**: Depends strictly on `RouteWise.Core` (never `Infrastructure`). Orchestrates thread-safe in-memory `TransportGraph` caching (`CachedGraphProvider`), lightweight `PlaceService`, and exact-location door-to-door `JourneyService` with category-aware nearest-hub OSRM snapping.
+- **RouteWise.Infrastructure**: Implements `ITransportGraphRepository` (EF Core + SQL Server with foreign keys on both `FromPlaceId` and `ToPlaceId`), `OsrmRoadRoutingService` (with Haversine × 1.35 fallback), and the typed Indonesian hub `DatabaseSeeder`.
+- **RouteWise.Api**: Thin HTTP layer exposing `GET /api/places`, `GET /api/journeys/cheapest`, `POST /api/journeys/plan`, `/health`, and RFC 7807 `ProblemDetails` via `GlobalExceptionHandler`.
 
-Dependencies point **inward**: Api and Infrastructure both depend on Core; Core
-depends on nothing. This keeps the algorithm portable and testable.
+## Frontend Architecture (`client/`)
 
-## Data-quality policy (a first-class rule)
+Feature-based React 19 + TypeScript + Vite + Tailwind CSS v4 architecture:
+- `features/planner`: Live Nominatim + Photon OpenStreetMap free-text specific place search + click-on-map reverse geocoding.
+- `features/routes`: Spacious 2-pane UX switching cleanly between Pareto comparison cards (`RouteListView`) and focused Door-to-Door breakdown (`ItineraryDetailView`).
+- `features/map`: Leaflet cartographic canvas with zoom-aware numbered transfer nodes (`1, 2, 3`), real OSRM street polylines, and curved Bezier flight arcs.
+- `services/routeWiseApi.ts`: Consumes `POST /api/journeys/plan` when the ASP.NET Core backend is live, with transparent fallback to Offline Preview mode.
 
-Every fare carries a `DataQuality` tag:
+## First-Class Data Quality Policy
 
-| Tag          | Meaning                                              |
-|--------------|------------------------------------------------------|
-| `Verified`   | From an official feed (e.g. GTFS). Trustworthy.      |
-| `Estimated`  | Computed from distance + a published fare model.     |
-| `Unavailable`| No reliable source. Shown, but never priced as fact. |
+| Tag | Meaning |
+|---|---|
+| `Verified` | Official fixed tariff (MRT, KRL, TransJakarta flat Rp 3.500, Whoosh, KAI PSO, Walk Rp 0). |
+| `Estimated` | Computed from real road distance (OSRM) + published reference fare models. |
+| `Unavailable` | No reliable fare source. Never priced as Rp 0 by the optimizer. |
 
-A journey's overall quality is its **worst** leg. The app must never present an
-invented number as if it were live data.
-
-## Routing
-
-The first planner, `CheapestJourneyPlanner`, runs **Dijkstra's shortest-path
-algorithm** with fare as the edge weight. It is single-criterion by design:
-easy to explain, easy to test.
-
-The next step is a **multi-criteria (Pareto-optimal) planner** that keeps routes
-where no alternative is both cheaper *and* faster, so the UI can offer
-cheapest / fastest / balanced from one search.
+`Journey.OverallQuality` always equals its least-trusted leg.

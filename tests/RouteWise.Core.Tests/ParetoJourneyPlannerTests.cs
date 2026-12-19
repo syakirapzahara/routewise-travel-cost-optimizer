@@ -1,0 +1,74 @@
+using RouteWise.Core.Domain;
+using RouteWise.Core.Routing;
+using Xunit;
+
+namespace RouteWise.Core.Tests;
+
+public class ParetoJourneyPlannerTests
+{
+    [Fact]
+    public void Surfaces_both_cheapest_and_fastest_non_dominated_routes()
+    {
+        var graph = new TransportGraph();
+        graph.AddPlace(new Place("JKT", "Gambir", "Jakarta", -6.1766, 106.8306));
+        graph.AddPlace(new Place("SBY", "Gubeng", "Surabaya", -7.2654, 112.7520));
+        graph.AddPlace(new Place("DPS", "Mengwi", "Denpasar", -8.5453, 115.1778));
+
+        // Cheap slow overland
+        graph.AddConnection(new Connection("JKT", "SBY", TransportMode.Train, 150_000m, TimeSpan.FromHours(10), DataQuality.Verified));
+        graph.AddConnection(new Connection("SBY", "DPS", TransportMode.Bus, 200_000m, TimeSpan.FromHours(10), DataQuality.Estimated));
+        // Expensive fast flight
+        graph.AddConnection(new Connection("JKT", "DPS", TransportMode.Flight, 1_180_000m, TimeSpan.FromMinutes(115), DataQuality.Estimated));
+        // Dominated option (more expensive AND slower than flight)
+        graph.AddConnection(new Connection("JKT", "DPS", TransportMode.Bus, 1_500_000m, TimeSpan.FromHours(24), DataQuality.Estimated));
+
+        var routes = new ParetoJourneyPlanner().FindParetoRoutes(graph, "JKT", "DPS");
+
+        Assert.Equal(2, routes.Count);
+        Assert.Contains(routes, r => r.StrategyTag == "cheapest" && r.TotalFareRupiah == 350_000m);
+        Assert.Contains(routes, r => r.StrategyTag == "fastest" && r.TotalFareRupiah == 1_180_000m);
+    }
+
+    [Fact]
+    public void Consolidates_integrated_transjakarta_corridors_into_single_flat_fare()
+    {
+        var graph = new TransportGraph();
+        graph.AddPlace(new Place("SLP", "Slipi", "Jakarta", -6.1972, 106.7975, HubType.TransJakartaStop));
+        graph.AddPlace(new Place("SMG", "Semanggi", "Jakarta", -6.2216, 106.8136, HubType.TransJakartaStop));
+        graph.AddPlace(new Place("CWG", "Cawang", "Jakarta", -6.2504, 106.8732, HubType.TransJakartaStop));
+
+        graph.AddConnection(new Connection("SLP", "SMG", TransportMode.TransJakarta, 3_500m, TimeSpan.FromMinutes(18), DataQuality.Verified, FareSystem: "TJ", ContinuationFareRupiah: 0m));
+        graph.AddConnection(new Connection("SMG", "CWG", TransportMode.TransJakarta, 3_500m, TimeSpan.FromMinutes(24), DataQuality.Verified, FareSystem: "TJ", ContinuationFareRupiah: 0m));
+
+        var routes = new ParetoJourneyPlanner().FindParetoRoutes(graph, "SLP", "CWG");
+
+        Assert.Single(routes);
+        var route = routes[0];
+        Assert.Equal(3_500m, route.TotalFareRupiah);
+        Assert.Single(route.Legs);
+        Assert.Equal(0, route.TransferCount);
+        Assert.Equal(42, (int)route.InVehicleDuration.TotalMinutes);
+        Assert.Equal(6, (int)route.TransferBufferDuration.TotalMinutes);
+    }
+
+    [Fact]
+    public void Prevents_unrealistic_ojek_to_walk_access_chaining()
+    {
+        var graph = new TransportGraph();
+        graph.AddPlace(new Place("H1", "Hub 1", "Jakarta", 0, 0));
+        graph.AddPlace(new Place("H2", "Hub 2", "Jakarta", 0, 0));
+        graph.AddConnection(new Connection("H1", "H2", TransportMode.Walk, 0m, TimeSpan.FromMinutes(5), DataQuality.Verified));
+
+        var origin = new Place("CUSTOM_FROM", "Origin", "Jakarta", 0, 0, HubType.ExactLocation);
+        var access = new Connection("CUSTOM_FROM", "H1", TransportMode.Ojek, 10_000m, TimeSpan.FromMinutes(10), DataQuality.Estimated);
+
+        var routes = new ParetoJourneyPlanner().FindParetoRoutes(
+            graph,
+            "CUSTOM_FROM",
+            "H2",
+            virtualPlaces: [origin],
+            virtualConnections: [access]);
+
+        Assert.Empty(routes);
+    }
+}

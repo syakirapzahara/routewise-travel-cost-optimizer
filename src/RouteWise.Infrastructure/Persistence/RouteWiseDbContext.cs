@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using RouteWise.Infrastructure.Entities;
+using RouteWise.Infrastructure.Persistence.Entities;
 
 namespace RouteWise.Infrastructure.Persistence;
 
 /// <summary>
-/// EF Core database context. Maps the Place and Connection entities to
-/// SQL Server tables and sets up their keys, indexes and relationships.
+/// EF Core DbContext mapping Places and Connections to SQL Server
+/// with referential integrity on both FromPlaceId and ToPlaceId.
 /// </summary>
 public class RouteWiseDbContext : DbContext
 {
@@ -23,6 +23,7 @@ public class RouteWiseDbContext : DbContext
         {
             e.ToTable("Places");
             e.HasKey(p => p.Id);
+            e.HasIndex(p => p.HubType);
         });
 
         modelBuilder.Entity<ConnectionEntity>(e =>
@@ -30,14 +31,18 @@ public class RouteWiseDbContext : DbContext
             e.ToTable("Connections");
             e.HasKey(c => c.Id);
 
-            // One place has many outgoing connections.
             e.HasOne(c => c.FromPlace)
-                .WithMany(p => p.ConnectionsFrom)
+                .WithMany(p => p.OutgoingConnections)
                 .HasForeignKey(c => c.FromPlaceId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // The planner always looks up legs leaving a place, so index that.
+            e.HasOne(c => c.ToPlace)
+                .WithMany(p => p.IncomingConnections)
+                .HasForeignKey(c => c.ToPlaceId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             e.HasIndex(c => c.FromPlaceId);
+            e.HasIndex(c => c.ToPlaceId);
         });
     }
 }

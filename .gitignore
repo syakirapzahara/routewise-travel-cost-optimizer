@@ -29,5 +29,8 @@ secrets.json
 .DS_Store
 Thumbs.db
 
-# Node (frontend tooling, if added later)
+# Node / Vite frontend
 node_modules/
+client/dist/
+client/.vite/
+*.tsbuildinfo

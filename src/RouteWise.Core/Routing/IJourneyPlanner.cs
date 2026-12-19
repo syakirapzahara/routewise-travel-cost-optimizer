@@ -3,14 +3,25 @@ using RouteWise.Core.Domain;
 namespace RouteWise.Core.Routing;
 
 /// <summary>
-/// Finds journeys between two places. Implementations differ by what they
-/// optimise for (cheapest, fastest, balanced).
+/// Single-criterion journey planner contract (e.g. cheapest Dijkstra).
 /// </summary>
 public interface IJourneyPlanner
 {
-    /// <summary>
-    /// The single best journey from <paramref name="fromPlaceId"/> to
-    /// <paramref name="toPlaceId"/>, or <c>null</c> if none exists.
-    /// </summary>
     Journey? FindBest(TransportGraph graph, string fromPlaceId, string toPlaceId);
+}
+
+/// <summary>
+/// Multi-criteria Pareto-optimal planner contract supporting optional mode filtering
+/// and per-request virtual origin/destination access connections.
+/// </summary>
+public interface IParetoJourneyPlanner
+{
+    IReadOnlyList<Journey> FindParetoRoutes(
+        TransportGraph graph,
+        string fromPlaceId,
+        string toPlaceId,
+        IReadOnlySet<TransportMode>? allowedModes = null,
+        IReadOnlyList<Place>? virtualPlaces = null,
+        IReadOnlyList<Connection>? virtualConnections = null,
+        int maxResults = 5);
 }

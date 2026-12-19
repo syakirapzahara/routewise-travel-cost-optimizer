@@ -2,12 +2,8 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using RouteWise.Core.Domain;
 
-namespace RouteWise.Infrastructure.Entities;
+namespace RouteWise.Infrastructure.Persistence.Entities;
 
-/// <summary>
-/// Database row for one travel leg between two places. Maps to the
-/// Connections table.
-/// </summary>
 public class ConnectionEntity
 {
     [Key]
@@ -24,13 +20,21 @@ public class ConnectionEntity
     public TransportMode Mode { get; set; }
 
     [Column(TypeName = "decimal(12,2)")]
-    public decimal FareRupiah { get; set; }
+    public decimal? FareRupiah { get; set; }
 
-    /// <summary>Leg duration stored as whole minutes.</summary>
+    [Column(TypeName = "decimal(12,2)")]
+    public decimal? ContinuationFareRupiah { get; set; }
+
+    [MaxLength(32)]
+    public string? FareSystem { get; set; }
+
     public int DurationMinutes { get; set; }
 
     public DataQuality FareQuality { get; set; }
 
-    [ForeignKey(nameof(FromPlaceId))]
+    [MaxLength(200)]
+    public string? Note { get; set; }
+
     public PlaceEntity? FromPlace { get; set; }
+    public PlaceEntity? ToPlace { get; set; }
 }

@@ -1,8 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Clean Architecture: Application depends ONLY on Core, never Infrastructure. -->
     <ProjectReference Include="..\RouteWise.Core\RouteWise.Core.csproj" />
-    <ProjectReference Include="..\RouteWise.Infrastructure\RouteWise.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

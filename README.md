@@ -1,82 +1,93 @@
-# RouteWise — Multimodal Travel Cost Optimizer
+# RouteWise — Indonesia Multimodal Door-to-Door Travel Cost Optimizer
 
-A web application that finds and ranks every way to travel between two places in
-Indonesia — train, bus, ferry, flight, ojek, or walking — ordered by total
-door-to-door **cost**, **travel time**, or **number of transfers**.
+A fullstack web application that discovers and compares **door-to-door** multimodal journeys across Indonesia — chaining urban transit (**MRT, KRL, LRT, TransJakarta**), intercity services (**Whoosh, Kereta KAI, Shuttle, Bus AKAP, Ferry, Flight**), and exact-address first/last-mile access (**Ojek, Walk via OSRM**) — ranked by **total cost**, **total travel time (including boarding buffers)**, and **transfers**.
 
-> **Pitch:** "Want to go from Jakarta to Bali? Here are the 3 cheapest ways,
-> with the real total cost — door to door."
+> **Pitch:** *"Enter any specific origin and destination in Indonesia (e.g. BINUS Kemanggisan → UNPAD Jatinangor or Ubud). Compare the cheapest, balanced, and fastest door-to-door combinations with honest fare transparency."*
 
-## Why this is not just another route finder
+---
 
-- **Multimodal.** One trip can chain several modes (walk → KRL → train → ferry).
-- **Multi-criteria ranking.** A multi-criteria shortest-path algorithm surfaces
-  **Pareto-optimal** routes: options where no alternative is both cheaper *and*
-  faster at the same time.
-- **Honest data.** Every price is labelled **verified** (from an official GTFS
-  feed), **estimated** (computed from distance + a published fare model), or
-  **unavailable**. The app never invents a number.
+## Key Engineering Highlights
 
-## Tech stack
+- **Strict Clean Architecture (.NET 10):** Dependencies strictly point inward (`Api → Application → Core ← Infrastructure`). `RouteWise.Core` has zero framework dependencies; outbound ports (`ITransportGraphRepository`, `IRoadRoutingService`) live in `Core/Ports`.
+- **Multi-Criteria Pareto-Optimal Graph Engine:** Custom label-setting Pareto solver over `(Fare, TotalDuration, Transfers)` featuring:
+  - **Integrated Fare-System Continuity** (TransJakarta flat Rp 3.500 across BRT corridors; continuous MRT rides without double base-fare billing)
+  - **Leg Consolidation** (merges continuous same-system rides while preserving intermediate waypoints)
+  - **Transparent Boarding/Transfer Buffers** per mode (`+5m` MRT to `+75m` Flight check-in)
+  - **Virtual Exact-Location Augmentation** (thread-safe per-request OSRM first/last-mile snapping over a cached `TransportGraph`)
+- **Honest Data Quality Policy:** Every leg carries `Verified`, `Estimated`, or `Unavailable`. `FareRupiah` is nullable so unpriced legs are never falsely treated as Rp 0, and `Journey.OverallQuality` always reflects the weakest leg.
+- **Modern Feature-Based React + TypeScript Client:** Built with React 19, TypeScript, Vite, Tailwind CSS v4, and Leaflet.js — featuring live **Nominatim + Photon OpenStreetMap** free-text specific place search, click-on-map reverse geocoding, and a spacious 2-pane spatial UI.
 
-| Layer     | Choice                                             |
-|-----------|----------------------------------------------------|
-| Backend   | C# · ASP.NET Core Web API (.NET 10)                |
-| Data      | SQL Server · Entity Framework Core                 |
-| Algorithm | Custom graph engine (Dijkstra / multi-criteria)    |
-| Geo data  | OpenStreetMap · GTFS feeds                          |
-| Frontend  | HTML · Bootstrap 5 · Leaflet.js                    |
+---
 
-## Repository layout
+## Tech Stack
 
-```
+| Layer | Technology |
+|---|---|
+| **Backend API** | C# · ASP.NET Core Web API (.NET 10) · RFC 7807 `ProblemDetails` · `/health` |
+| **Database & ORM** | SQL Server · Entity Framework Core 9 |
+| **Routing Engine** | Custom Multi-Criteria Pareto-Optimal & Dijkstra Graph Engine (`RouteWise.Core`) |
+| **Geo & Road Data** | OpenStreetMap (Nominatim + Photon Geocoding, OSRM Road Routing) |
+| **Frontend Client** | React 19 · TypeScript · Vite · Tailwind CSS v4 · Leaflet.js · Lucide Icons |
+| **Testing** | xUnit (`tests/RouteWise.Core.Tests`) |
+
+---
+
+## Repository Structure
+
+```text
 routewise/
+├─ Directory.Build.props
+├─ global.json
+├─ RouteWise.sln
+├─ docs/
+│  └─ architecture.md
 ├─ src/
-│  ├─ RouteWise.Api/            # ASP.NET Core MVC controllers (HTTP layer)
-│  ├─ RouteWise.Application/    # Services the API calls (thin orchestration)
-│  ├─ RouteWise.Core/           # Domain model + routing algorithm (no framework deps)
-│  └─ RouteWise.Infrastructure/ # EF Core DbContext, entities, repositories, seed
+│  ├─ RouteWise.Core/                   # Pure domain, Ports, Dijkstra & Pareto-optimal engine
+│  ├─ RouteWise.Application/            # CachedGraphProvider, PlaceService, JourneyService
+│  ├─ RouteWise.Infrastructure/         # EF Core SQL Server, Typed Seeder, OSRM HttpClient
+│  └─ RouteWise.Api/                    # Thin HTTP Controllers, Contracts, ProblemDetails, /health
 ├─ tests/
-│  └─ RouteWise.Core.Tests/     # Unit tests for the routing engine
-├─ frontend/                    # Static HTML/Bootstrap/Leaflet client (planned)
-└─ docs/                        # Architecture notes, data-quality policy
+│  └─ RouteWise.Core.Tests/             # xUnit tests for Dijkstra & Pareto routing rules
+└─ client/                              # React + TypeScript + Vite + Tailwind CSS v4 + Leaflet
+   └─ src/
+      ├─ components/                    # Shared UI primitives (QualityBadge, ModeIcon)
+      ├─ config/                        # Mode styles, boarding buffers, DataQuality rules
+      ├─ data/                          # Offline preview mirror of the typed hub network
+      ├─ engine/                        # Client-side preview fallback solver & fare models
+      ├─ features/
+      │  ├─ layout/                     # TopBar, DataPolicyModal
+      │  ├─ planner/                    # Specific free-text LocationSearchInput, SearchPanel
+      │  ├─ routes/                     # RouteCard, RouteListView, ItineraryDetailView
+      │  └─ map/                        # TransitMap (zoom-aware pins, OSRM polylines, flight arcs)
+      ├─ services/                      # Dual OSM geocoder, OSRM client, RouteWiseApi client
+      └─ types/                         # TypeScript contracts mirroring RouteWise.Api
 ```
 
-## Layered architecture
+---
 
-- **Core** — domain records + Dijkstra planner. No framework. Fully testable.
-- **Infrastructure** — EF Core `Place`/`Connection` tables, a repository that
-  builds the graph from SQL Server, and a one-time seeder.
-- **Application** — `JourneyService` loads the graph and runs the planner.
-- **Api** — MVC controllers (`PlacesController`, `JourneysController`) map
-  domain objects to response contracts.
+## API Endpoints
 
-Dependencies point inward: Api → Application → Core, Infrastructure → Core.
+| Method | Route | Description |
+|---|---|---|
+| `GET` | `/health` | Service health check |
+| `GET` | `/api/places` | All typed transit hubs (stations, shuttle pools, terminals, airports, ports) |
+| `GET` | `/api/journeys/cheapest?from=JKT&to=DPS` | Single-criterion cheapest hub-to-hub route (Dijkstra) |
+| `POST` | `/api/journeys/plan` | Multi-criteria Pareto door-to-door planning (hub IDs or exact custom coordinates) |
 
-## API endpoints
+---
 
-| Method | Route | Returns |
-|--------|-------|---------|
-| GET | `/api/places` | All places (map markers, origin/destination picks) |
-| GET | `/api/journeys/cheapest?from=JKT&to=DPS` | Cheapest journey with legs + fare tags |
+## Running Locally
 
-## Status
-
-Backend in place: SQL Server + EF Core data layer, repository/service/controller
-layers, a Dijkstra cheapest-path planner, and an honest seed network
-(Jakarta → Bali). Multi-criteria (Pareto) planner and the Leaflet frontend come next.
-
-## Build (once the backend is implemented)
-
+### 1. Backend (ASP.NET Core .NET 10)
 ```bash
-dotnet build
+dotnet test
 dotnet run --project src/RouteWise.Api
 ```
 
-## Design decisions I own
-
-- Separated **Core** (algorithm, no framework) from **Api** (HTTP) and
-  **Infrastructure** (data) so the routing logic stays testable and portable.
-- Data-quality tagging is a first-class domain concept, not an afterthought.
-- Started with the national-graph model so expanding from Java to other islands
-  does not require re-architecting.
+### 2. Frontend (React + TypeScript + Vite)
+```bash
+cd client
+npm install
+npm run dev
+```
+Open `http://localhost:5173`. Vite proxies `/api/*` automatically to `http://localhost:5000` (and gracefully enters **Offline Preview** mode with live OSRM road routing if the local SQL Server / API isn't running).

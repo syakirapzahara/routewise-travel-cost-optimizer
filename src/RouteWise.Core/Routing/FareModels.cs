@@ -1,0 +1,61 @@
+namespace RouteWise.Core.Routing;
+
+/// <summary>
+/// Pure geospatial and realistic consumer tariff models (Haversine distance,
+/// GoRide/GrabBike realistic fare estimator including platform fee, and
+/// Indonesian urban traffic speed calibration).
+/// </summary>
+public static class FareModels
+{
+    private const double EarthRadiusKm = 6371.0;
+
+    public static double HaversineKm(double lat1, double lon1, double lat2, double lon2)
+    {
+        static double ToRad(double deg) => deg * Math.PI / 180.0;
+        var dLat = ToRad(lat2 - lat1);
+        var dLon = ToRad(lon2 - lon1);
+        var a = Math.Pow(Math.Sin(dLat / 2.0), 2)
+              + Math.Cos(ToRad(lat1)) * Math.Cos(ToRad(lat2)) * Math.Pow(Math.Sin(dLon / 2.0), 2);
+        return 2.0 * EarthRadiusKm * Math.Asin(Math.Sqrt(a));
+    }
+
+    /// <summary>
+    /// Realistic consumer GoRide / GrabBike fare estimate (IDR) including platform fee:
+    /// - Base (<= 3 km): Rp 14.000 (Rp 10.000 base + Rp 4.000 app/platform fee)
+    /// - 3 to 12 km: + Rp 3.200 / km
+    /// - > 12 km: + Rp 3.500 / km (long-distance tier)
+    /// Rounded to nearest Rp 1.000.
+    /// </summary>
+    public static decimal EstimateOjekFareRupiah(double distanceKm)
+    {
+        double raw;
+        if (distanceKm <= 3.0)
+        {
+            raw = 14_000.0;
+        }
+        else if (distanceKm <= 12.0)
+        {
+            raw = 14_000.0 + ((distanceKm - 3.0) * 3_200.0);
+        }
+        else
+        {
+            raw = 14_000.0 + (9.0 * 3_200.0) + ((distanceKm - 12.0) * 3_500.0);
+        }
+
+        return Math.Max(14_000m, Math.Round((decimal)(raw / 1_000.0), MidpointRounding.AwayFromZero) * 1_000m);
+    }
+
+    /// <summary>
+    /// Calibrates realistic Indonesian urban motorcycle travel time (~25 km/h avg + 3 min pickup)
+    /// over OSRM free-flow durations.
+    /// </summary>
+    public static int CalibrateUrbanOjekMinutes(double distanceKm, double? osrmFreeFlowMinutes)
+    {
+        var urbanSpeedMins = (distanceKm / 25.0) * 60.0;
+        var scaledOsrmMins = osrmFreeFlowMinutes.HasValue ? osrmFreeFlowMinutes.Value * 1.9 : urbanSpeedMins;
+        return Math.Max(6, (int)Math.Round(Math.Max(urbanSpeedMins, scaledOsrmMins) + 3.0));
+    }
+
+    public static int EstimateWalkMinutes(double distanceKm) =>
+        Math.Max(3, (int)Math.Round(distanceKm * 13.0));
+}

@@ -3,12 +3,10 @@ using RouteWise.Core.Domain;
 namespace RouteWise.Core.Routing;
 
 /// <summary>
-/// Finds the cheapest journey by total fare, using Dijkstra's shortest-path
-/// algorithm with fare (in Rupiah) as the edge weight.
-///
-/// This is deliberately a single-criterion version. The multi-criteria
-/// (Pareto-optimal cost/time) planner is a later step; keeping this one
-/// simple makes the algorithm easy to explain and test.
+/// Finds the cheapest journey by total fare using Dijkstra's shortest-path
+/// algorithm with fare (in IDR) as edge weight.
+/// Respects DataQuality honesty: skips legs whose fare is Unavailable/null
+/// instead of falsely treating them as Rp 0.
 /// </summary>
 public sealed class CheapestJourneyPlanner : IJourneyPlanner
 {
@@ -16,32 +14,40 @@ public sealed class CheapestJourneyPlanner : IJourneyPlanner
     {
         ArgumentNullException.ThrowIfNull(graph);
 
+        if (string.IsNullOrWhiteSpace(fromPlaceId) || string.IsNullOrWhiteSpace(toPlaceId))
+            return null;
+
+        if (string.Equals(fromPlaceId, toPlaceId, StringComparison.OrdinalIgnoreCase))
+            return null;
+
         if (!graph.HasPlace(fromPlaceId) || !graph.HasPlace(toPlaceId))
             return null;
 
-        // Best known total fare to reach each place.
-        var bestCost = new Dictionary<string, decimal>();
-        // The connection we arrived on, to rebuild the path afterwards.
-        var arrivedVia = new Dictionary<string, Connection>();
+        var originId = graph.GetPlace(fromPlaceId).Id;
+        var destId = graph.GetPlace(toPlaceId).Id;
 
-        // Priority queue ordered by total fare so far (min-heap).
+        var bestCost = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        var arrivedVia = new Dictionary<string, Connection>(StringComparer.OrdinalIgnoreCase);
         var frontier = new PriorityQueue<string, decimal>();
 
-        bestCost[fromPlaceId] = 0m;
-        frontier.Enqueue(fromPlaceId, 0m);
+        bestCost[originId] = 0m;
+        frontier.Enqueue(originId, 0m);
 
         while (frontier.TryDequeue(out var current, out var costSoFar))
         {
-            // A stale, worse entry for this node — skip it.
             if (costSoFar > bestCost.GetValueOrDefault(current, decimal.MaxValue))
                 continue;
 
-            if (current == toPlaceId)
-                return Reconstruct(arrivedVia, fromPlaceId, toPlaceId);
+            if (string.Equals(current, destId, StringComparison.OrdinalIgnoreCase))
+                return Reconstruct(arrivedVia, originId, destId);
 
             foreach (var leg in graph.ConnectionsFrom(current))
             {
-                var newCost = costSoFar + leg.FareRupiah;
+                // Honest data rule: never treat an Unavailable / null-fare leg as Rp 0.
+                if (leg.FareQuality == DataQuality.Unavailable || leg.FareRupiah is null)
+                    continue;
+
+                var newCost = costSoFar + leg.FareRupiah.Value;
                 if (newCost < bestCost.GetValueOrDefault(leg.ToPlaceId, decimal.MaxValue))
                 {
                     bestCost[leg.ToPlaceId] = newCost;
@@ -51,7 +57,7 @@ public sealed class CheapestJourneyPlanner : IJourneyPlanner
             }
         }
 
-        return null; // No path.
+        return null;
     }
 
     private static Journey Reconstruct(
@@ -62,7 +68,7 @@ public sealed class CheapestJourneyPlanner : IJourneyPlanner
         var legs = new List<Connection>();
         var cursor = toPlaceId;
 
-        while (cursor != fromPlaceId)
+        while (!string.Equals(cursor, fromPlaceId, StringComparison.OrdinalIgnoreCase))
         {
             var leg = arrivedVia[cursor];
             legs.Add(leg);
@@ -70,6 +76,6 @@ public sealed class CheapestJourneyPlanner : IJourneyPlanner
         }
 
         legs.Reverse();
-        return new Journey(legs);
+        return new Journey(legs, "cheapest", "Termurah");
     }
 }
