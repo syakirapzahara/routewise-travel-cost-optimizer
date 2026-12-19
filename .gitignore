@@ -31,6 +31,6 @@ Thumbs.db
 
 # Node / Vite frontend
 node_modules/
-client/dist/
-client/.vite/
+frontend/dist/
+frontend/.vite/
 *.tsbuildinfo
