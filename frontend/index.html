@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RouteWise — Multimodal Door-to-Door Travel Cost Optimizer</title>
+    <meta
+      name="description"
+      content="Bandingkan rute door-to-door lintas moda di Indonesia — ojek, kereta, bus, feri, dan pesawat — dari alamat mana saja ke tujuan mana saja dengan transparansi kualitas harga."
+    />
+
+    <!-- Modern Clean Typography: Plus Jakarta Sans (UI & Numbers) + IBM Plex Mono (Station Codes) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Bootstrap 5 (Modal & Grid Primitives) -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous"
+    />
+
+    <!-- Leaflet.js Map -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+
+    <!-- RouteWise Modern Archipelago Stylesheet -->
+    <link rel="stylesheet" href="./css/routewise.css" />
+  </head>
+  <body>
+    <!-- Sleek 48px Top Utility Bar -->
+    <header class="rw-topbar">
+      <a class="rw-brand" href="./index.html" aria-label="RouteWise Home">
+        <span class="rw-brand-mark" aria-hidden="true">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="5" cy="18" r="2.5" />
+            <circle cx="19" cy="6" r="2.5" />
+            <circle cx="12" cy="12" r="2" />
+            <path d="M7.2 16.5 10.4 13.5" />
+            <path d="M13.6 10.5 16.8 7.5" />
+            <path d="M5 15.5V9a4 4 0 0 1 4-4h7.5" stroke-dasharray="2.5 2.5" opacity="0.7" />
+          </svg>
+        </span>
+        <span>
+          <span class="rw-brand-title">RouteWise</span>
+          <span class="rw-brand-sub">Multimodal Atlas</span>
+        </span>
+      </a>
+
+      <nav class="rw-presets" id="rw-presets" aria-label="Contoh Rute Door-to-Door"></nav>
+
+      <div class="rw-topbar-actions">
+        <button
+          type="button"
+          class="rw-ghost-btn"
+          data-bs-toggle="modal"
+          data-bs-target="#rw-policy-modal"
+        >
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          <span class="d-none d-sm-inline">Kebijakan Data</span>
+        </button>
+
+        <button
+          type="button"
+          class="rw-status-pill"
+          id="rw-status-pill"
+          data-state="checking"
+          title="Pengaturan koneksi RouteWise.Api"
+        >
+          <span class="rw-status-dot"></span>
+          <span id="rw-status-label">Menghubungkan…</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- API Connection Settings Popover -->
+    <aside class="rw-popover" id="rw-api-popover" hidden aria-label="Pengaturan Koneksi Backend">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rw-ink-muted)">
+          Backend ASP.NET Core
+        </span>
+        <span class="font-code" style="font-size: 10px; color: var(--rw-ink-muted)">.NET 10</span>
+      </div>
+      <p id="rw-api-error" style="font-size: 11.5px; margin: 0 0 9px; line-height: 1.4">
+        Memeriksa endpoint lokal...
+      </p>
+      <label
+        for="rw-api-url"
+        style="font-size: 11px; font-weight: 600; display: block; margin-bottom: 4px"
+      >
+        Base URL RouteWise.Api
+      </label>
+      <input
+        id="rw-api-url"
+        class="rw-input"
+        type="url"
+        placeholder="http://localhost:5000"
+        autocomplete="off"
+      />
+      <div class="d-flex gap-2 mt-2">
+        <button type="button" class="rw-btn-primary" id="rw-reconnect-btn">Hubungkan API</button>
+        <button type="button" class="rw-ghost-btn" id="rw-preview-btn">Mode Preview</button>
+      </div>
+    </aside>
+
+    <!-- 3-Zone Workspace: [Left: Planner + Routes] [Middle: Detail Inspector] [Right: Map] -->
+    <main class="rw-workspace" id="rw-workspace">
+      <!-- Zone 1: Compact Planner + All Pareto Route Cards -->
+      <aside class="rw-rail" aria-label="Perencana & Opsi Rute">
+        <form class="rw-planner-wrap" id="rw-search-form" autocomplete="off">
+          <div class="rw-loc-grid">
+            <div class="rw-loc-stack">
+              <!-- Exact Origin Input -->
+              <div class="rw-loc-field">
+                <div class="rw-loc-box" id="rw-from-box">
+                  <span class="rw-loc-dot is-from" aria-hidden="true"></span>
+                  <input
+                    type="text"
+                    id="rw-from-input"
+                    class="rw-loc-input"
+                    placeholder="Ketik alamat asal atau stasiun..."
+                    aria-label="Lokasi asal"
+                  />
+                  <span class="rw-loc-code" id="rw-from-code">PIN</span>
+                  <button
+                    type="button"
+                    class="rw-pin-pick-btn"
+                    id="rw-pick-from-btn"
+                    title="Pilih titik asal langsung di peta"
+                    aria-label="Pilih titik asal di peta"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                  </button>
+                </div>
+                <div class="rw-ac-list" id="rw-from-ac" hidden role="listbox"></div>
+              </div>
+
+              <!-- Exact Destination Input -->
+              <div class="rw-loc-field">
+                <div class="rw-loc-box" id="rw-to-box">
+                  <span class="rw-loc-dot is-to" aria-hidden="true"></span>
+                  <input
+                    type="text"
+                    id="rw-to-input"
+                    class="rw-loc-input"
+                    placeholder="Ketik alamat tujuan atau kota..."
+                    aria-label="Lokasi tujuan"
+                  />
+                  <span class="rw-loc-code" id="rw-to-code">PIN</span>
+                  <button
+                    type="button"
+                    class="rw-pin-pick-btn"
+                    id="rw-pick-to-btn"
+                    title="Pilih titik tujuan langsung di peta"
+                    aria-label="Pilih titik tujuan di peta"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                  </button>
+                </div>
+                <div class="rw-ac-list" id="rw-to-ac" hidden role="listbox"></div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="rw-swap-btn"
+              id="rw-swap-btn"
+              title="Tukar asal dan tujuan"
+              aria-label="Tukar asal dan tujuan"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+            </button>
+          </div>
+
+          <div class="rw-modes-row" id="rw-mode-filters" aria-label="Filter moda transportasi"></div>
+
+          <div class="rw-action-row">
+            <button type="submit" class="rw-btn-primary" id="rw-search-btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <span>Bandingkan Rute Door-to-Door</span>
+            </button>
+          </div>
+
+          <div class="rw-notice" id="rw-notice-box" hidden></div>
+        </form>
+
+        <!-- Compact Route Options List -->
+        <div class="rw-routes-pane">
+          <div class="rw-results-bar">
+            <span class="rw-results-title" id="rw-route-headline">BINUS → Ubud</span>
+            <span class="rw-results-count" id="rw-route-count">0 opsi</span>
+          </div>
+
+          <div class="rw-sort-tabs" role="tablist" aria-label="Urutkan rute">
+            <button type="button" class="rw-sort-tab is-active" data-sort="fare" role="tab" aria-selected="true">
+              Termurah
+            </button>
+            <button type="button" class="rw-sort-tab" data-sort="time" role="tab" aria-selected="false">
+              Tercepat
+            </button>
+            <button type="button" class="rw-sort-tab" data-sort="transfers" role="tab" aria-selected="false">
+              Minim Transit
+            </button>
+          </div>
+
+          <div class="rw-route-list" id="rw-route-list"></div>
+        </div>
+      </aside>
+
+      <!-- Zone 2: Simultaneous Door-to-Door Detail Inspector -->
+      <section class="rw-inspector" id="rw-inspector" aria-label="Rincian Rute Terpilih">
+        <div class="rw-inspector-head">
+          <div style="min-width: 0">
+            <h2 class="rw-inspector-title">Rincian Door-to-Door</h2>
+            <div class="rw-inspector-sub">Hover atau klik segmen untuk fokus peta</div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span id="rw-inspector-badge"></span>
+            <button
+              type="button"
+              class="rw-icon-btn"
+              id="rw-collapse-inspector-btn"
+              title="Sembunyikan rincian untuk memperluas peta"
+              aria-label="Sembunyikan panel rincian"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="rw-inspector-body" id="rw-detail-wrap"></div>
+      </section>
+
+      <!-- Zone 3: Interactive Cartographic Map -->
+      <section class="rw-map-stage" id="rw-map-stage" aria-label="Peta Rute Multimodal">
+        <div id="rw-map"></div>
+
+        <!-- Active Route Floating HUD -->
+        <div class="rw-map-banner" id="rw-map-banner"></div>
+
+        <!-- Map Picking Hint -->
+        <div class="rw-pick-hint" id="rw-pick-hint" hidden>
+          <span id="rw-pick-hint-text">Klik titik mana saja di peta...</span>
+          <button type="button" class="rw-pick-cancel" id="rw-pick-cancel-btn">Batal</button>
+        </div>
+
+        <!-- Floating Map Controls -->
+        <div class="rw-map-tools">
+          <button
+            type="button"
+            class="rw-map-tool-btn"
+            id="rw-open-inspector-btn"
+            hidden
+            title="Tampilkan rincian door-to-door"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+            <span>Rincian</span>
+          </button>
+          <button type="button" class="rw-map-tool-btn" id="rw-fit-route-btn" title="Pusatkan peta ke rute">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+            <span>Fokus Rute</span>
+          </button>
+          <button
+            type="button"
+            class="rw-map-tool-btn is-active"
+            id="rw-toggle-hubs-btn"
+            title="Tampilkan atau sembunyikan hub lain di jaringan"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 21.7C17.3 17 20 13 20 10a8 8 0 1 0-16 0c0 3 2.7 6.9 8 11.7z"/></svg>
+            <span>Semua Hub</span>
+          </button>
+        </div>
+
+        <!-- Compact Legend -->
+        <div class="rw-map-legend" aria-label="Legenda moda">
+          <div class="rw-legend-items" id="rw-legend-items"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Data Quality Policy Modal -->
+    <div
+      class="modal fade"
+      id="rw-policy-modal"
+      tabindex="-1"
+      aria-labelledby="rw-policy-modal-label"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rw-modal-content">
+          <div class="modal-header" style="border-bottom: 1px solid var(--rw-border); padding: 14px 18px">
+            <div>
+              <div style="font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--rw-accent)">
+                Prinsip Data Jujur
+              </div>
+              <h2 class="modal-title fs-5 fw-bold m-0" id="rw-policy-modal-label">
+                Kebijakan Kualitas Harga RouteWise
+              </h2>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          </div>
+          <div class="modal-body" style="padding: 16px 18px">
+            <p style="font-size: 12.5px; color: var(--rw-ink-secondary); margin-bottom: 12px">
+              RouteWise tidak pernah mengarang angka dan menyajikannya sebagai tarif resmi.
+              Setiap segmen — termasuk <em>first-mile</em> &amp; <em>last-mile</em> dari lokasi eksak — membawa label kualitas eksplisit:
+            </p>
+
+            <div class="rw-policy-row">
+              <span class="rw-dq-badge" data-quality="Verified">Verified</span>
+              <div style="font-size: 12px">
+                <strong>Tarif Resmi Terverifikasi</strong> — feed resmi (GTFS), tarif tetap operator, atau jalan kaki (Rp 0).
+              </div>
+            </div>
+
+            <div class="rw-policy-row">
+              <span class="rw-dq-badge" data-quality="Estimated">Estimated</span>
+              <div style="font-size: 12px">
+                <strong>Estimasi Model Tarif</strong> — dihitung dari jarak jalan riil <strong>OSRM OpenStreetMap</strong> + tarif referensi Kemenhub / operator.
+              </div>
+            </div>
+
+            <div class="rw-policy-row">
+              <span class="rw-dq-badge" data-quality="Unavailable">Unavailable</span>
+              <div style="font-size: 12px">
+                <strong>Belum Tersedia</strong> — segmen tetap ditampilkan agar transparan, namun tidak diklaim sebagai harga pasti.
+              </div>
+            </div>
+
+            <div class="rw-audit-box" style="margin-top: 12px; font-size: 12px">
+              <strong>Aturan Rute Keseluruhan:</strong> Nilai <code>OverallQuality</code> selalu mengikuti segmen dengan kepercayaan terendah — <em>a journey is only as honest as its shakiest number</em>.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scripts -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+      integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
