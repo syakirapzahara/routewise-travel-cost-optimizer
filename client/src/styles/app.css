@@ -1,0 +1,158 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-brand: #0d5259;
+  --color-brand-dark: #093d43;
+  --color-brand-soft: #e7f3f4;
+  --color-signal: #c4512b;
+  --color-canvas: #eef1f5;
+}
+
+@layer base {
+  /* Native 81% root scale (13px instead of 16px) so 100% browser zoom
+     delivers the crisp, airy, high-density proportions of 80% Chrome zoom. */
+  html {
+    font-size: 13px;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+    color: #111922;
+    background-color: #eef1f5;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Crisp, airy cool-neutral OpenStreetMap basemap */
+.leaflet-tile-pane {
+  filter: saturate(54%) brightness(102%) contrast(95%);
+}
+
+.leaflet-control-zoom {
+  border: 1px solid rgba(15, 23, 42, 0.1) !important;
+  box-shadow: 0 3px 12px -4px rgba(15, 23, 42, 0.12) !important;
+  border-radius: 9px !important;
+  overflow: hidden;
+}
+
+.leaflet-control-zoom a {
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #111922 !important;
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+  width: 28px !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  font-size: 15px !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background: #ffffff !important;
+  color: #111922 !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.16) !important;
+  font-family: var(--font-sans) !important;
+}
+
+/* Custom Map Markers (Zoom-Aware, Proximity-Safe, Zero Overlap) */
+.rw-marker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: translate(-6px, -50%);
+  pointer-events: auto;
+}
+
+.rw-marker-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #748494;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  flex-shrink: 0;
+}
+
+.rw-marker-step {
+  width: 19px;
+  height: 19px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1.8px solid #111922;
+  color: #111922;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+  flex-shrink: 0;
+}
+
+.rw-marker-pill {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.96);
+  color: #111922;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+.rw-marker.is-origin .rw-marker-dot {
+  width: 12px;
+  height: 12px;
+  border-width: 2.5px;
+  border-color: #0d5259;
+  background: #ffffff;
+}
+
+.rw-marker.is-origin .rw-marker-pill {
+  background: #0d5259;
+  border-color: #0d5259;
+  color: #ffffff;
+}
+
+.rw-marker.is-dest .rw-marker-dot {
+  width: 12px;
+  height: 12px;
+  border-width: 2.5px;
+  border-color: #c4512b;
+  background: #c4512b;
+}
+
+.rw-marker.is-dest .rw-marker-pill {
+  background: #c4512b;
+  border-color: #c4512b;
+  color: #ffffff;
+}
+
+.rw-marker.is-dimmed {
+  opacity: 0.42;
+}
+
+.rw-picking-map .leaflet-container {
+  cursor: crosshair !important;
+}
