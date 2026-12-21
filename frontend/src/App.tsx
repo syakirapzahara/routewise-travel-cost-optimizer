@@ -40,6 +40,7 @@ export function App() {
   const [loading, setLoading] = useState(false);
 
   const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [mobileTab, setMobileTab] = useState<'routes' | 'guide' | 'map'>('routes');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [highlightedLeg, setHighlightedLeg] = useState(-1);
   const [focusedLegTrigger, setFocusedLegTrigger] = useState<{ legIdx: number; nonce: number } | null>(null);
@@ -149,6 +150,7 @@ export function App() {
 
   const handleMapPick = useCallback(async (target: 'from' | 'to', lat: number, lng: number) => {
     setPickTarget(null);
+    setMobileTab('routes');
     const id = target === 'from' ? 'CUSTOM_FROM' : 'CUSTOM_TO';
     const placeholder: PlacePoint = {
       id,
@@ -197,7 +199,11 @@ export function App() {
     setHighlightedLeg(-1);
   }, []);
   const handleToggleMapPick = useCallback((t: 'from' | 'to') => {
-    setPickTarget((prev) => (prev === t ? null : t));
+    setPickTarget((prev) => {
+      const next = prev === t ? null : t;
+      if (next) setMobileTab('map');
+      return next;
+    });
   }, []);
   const handleCancelPick = useCallback(() => setPickTarget(null), []);
   const handleChangeSort = useCallback((s: SortCriterion) => {
@@ -208,6 +214,7 @@ export function App() {
     setSelectedIndex(idx);
     setHighlightedLeg(-1);
     setInspectorOpen(true);
+    setMobileTab('guide');
   }, []);
   const handleSelectMapRoute = useCallback((idx: number) => {
     setSelectedIndex(idx);
@@ -235,6 +242,37 @@ export function App() {
     <div className="h-screen flex flex-col overflow-hidden bg-[#f4f6f9]">
       <TopBar onOpenPolicy={handleOpenPolicy} onResetHome={handleResetHome} />
 
+      {/* Mobile / Narrow-Screen View Switcher (hidden on desktop lg: where all 3 panes appear side-by-side) */}
+      <div className="lg:hidden bg-white border-b border-slate-200/80 px-3 py-1.5 flex items-center gap-1 shrink-0">
+        {(
+          [
+            { id: 'routes', label: 'Rute' },
+            { id: 'guide', label: 'Panduan' },
+            { id: 'map', label: 'Peta' },
+          ] as const
+        ).map((tab) => {
+          const disabled = tab.id === 'guide' && !hasActiveSearch;
+          const active = mobileTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              disabled={disabled}
+              onClick={() => setMobileTab(tab.id)}
+              className={`flex-1 py-1 rounded-md text-[11.5px] font-semibold transition cursor-pointer ${
+                active
+                  ? 'bg-[#0b4f56] text-white'
+                  : disabled
+                    ? 'text-slate-300 cursor-not-allowed'
+                    : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       <main
         className={`flex-1 grid min-h-0 overflow-hidden ${
           showInspector
@@ -243,7 +281,11 @@ export function App() {
         }`}
       >
         {/* Column 1: Planner + Discovery / Pareto Route List */}
-        <aside className="flex flex-col bg-[#f6f8fa] border-r border-slate-200/80 min-h-0 min-w-0 overflow-hidden z-20">
+        <aside
+          className={`${
+            mobileTab === 'routes' ? 'flex' : 'hidden lg:flex'
+          } flex-col bg-[#f6f8fa] border-r border-slate-200/80 min-h-0 min-w-0 overflow-hidden z-20`}
+        >
           <SearchPanel
             origin={origin}
             destination={destination}
@@ -279,7 +321,9 @@ export function App() {
         {showInspector && (
           <section
             aria-label="Panduan Rute Terpilih"
-            className="hidden lg:block min-h-0 min-w-0 overflow-hidden border-r border-slate-200/80 z-10 shadow-[6px_0_20px_-10px_rgba(15,23,42,0.08)]"
+            className={`${
+              mobileTab === 'guide' ? 'block' : 'hidden lg:block'
+            } min-h-0 min-w-0 overflow-hidden border-r border-slate-200/80 z-10 shadow-[6px_0_20px_-10px_rgba(15,23,42,0.08)]`}
           >
             <ItineraryDetailView
               journey={activeJourney}
@@ -294,7 +338,11 @@ export function App() {
         )}
 
         {/* Right: Spacious Cartographic Map (isolated stacking context so Leaflet z-index never bleeds over modals/dropdowns) */}
-        <div className="hidden lg:block relative isolate z-0 min-h-0 h-full">
+        <div
+          className={`${
+            mobileTab === 'map' ? 'block' : 'hidden lg:block'
+          } relative isolate z-0 min-h-0 h-full`}
+        >
           {hasActiveSearch && !inspectorOpen && (
             <button
               type="button"

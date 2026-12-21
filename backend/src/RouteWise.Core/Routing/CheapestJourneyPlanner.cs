@@ -43,8 +43,8 @@ public sealed class CheapestJourneyPlanner : IJourneyPlanner
 
             foreach (var leg in graph.ConnectionsFrom(current))
             {
-                // Honest data rule: never treat an Unavailable / null-fare leg as Rp 0.
-                if (leg.FareQuality == DataQuality.Unavailable || leg.FareRupiah is null)
+                // Honest data rule: never treat an Unavailable / null-fare or corrupt negative leg as valid.
+                if (leg.FareQuality == DataQuality.Unavailable || leg.FareRupiah is null || leg.FareRupiah < 0m)
                     continue;
 
                 var newCost = costSoFar + leg.FareRupiah.Value;

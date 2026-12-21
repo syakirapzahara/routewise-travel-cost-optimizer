@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, X } from 'lucide-react';
 
 interface DataPolicyModalProps {
@@ -6,10 +7,22 @@ interface DataPolicyModalProps {
 }
 
 export function DataPolicyModal({ open, onClose }: DataPolicyModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="panduan-tarif-title"
       className="fixed inset-0 z-[2000] bg-slate-950/45 backdrop-blur-[2px] flex items-center justify-center p-4"
       onClick={onClose}
     >
@@ -22,14 +35,14 @@ export function DataPolicyModal({ open, onClose }: DataPolicyModalProps) {
             <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#0b4f56]">
               Transparansi Biaya
             </span>
-            <h2 className="text-[16.5px] font-bold text-[#0f1722] mt-0.5">
+            <h2 id="panduan-tarif-title" className="text-[16.5px] font-bold text-[#0f1722] mt-0.5">
               Cara Membaca Estimasi Tarif &amp; Waktu
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup"
+            aria-label="Tutup panduan tarif"
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -39,7 +52,8 @@ export function DataPolicyModal({ open, onClose }: DataPolicyModalProps) {
         <div className="px-5 py-4 space-y-3.5 text-[12.5px] text-slate-600 leading-relaxed">
           <p>
             Harga transportasi di Indonesia bisa berubah drastis saat hujan, jam sibuk, atau libur
-            panjang. Karena itu RouteWise menampilkan <strong className="text-[#0f1722]">kisaran normal hingga skenario ramai</strong> agar
+            panjang. Karena itu RouteWise menampilkan{' '}
+            <strong className="text-[#0f1722]">kisaran normal hingga skenario ramai</strong> agar
             Anda tidak kaget saat di lapangan.
           </p>
 

@@ -27,6 +27,7 @@ export function LocationSearchInput({
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
   const [activeIdx, setActiveIdx] = useState(-1);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -86,7 +87,11 @@ export function LocationSearchInput({
   }
 
   function handleUseMyLocation() {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) {
+      setGeoError('Browser tidak mendukung deteksi lokasi GPS.');
+      return;
+    }
+    setGeoError(null);
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
@@ -96,6 +101,7 @@ export function LocationSearchInput({
       },
       () => {
         setLocating(false);
+        setGeoError('Izin lokasi ditolak browser. Ketik alamat atau pilih di peta.');
       },
       { enableHighAccuracy: true, timeout: 6000 }
     );
@@ -216,6 +222,11 @@ export function LocationSearchInput({
                   <LocateFixed className="w-3.5 h-3.5 shrink-0" />
                   <span>Gunakan lokasi saya saat ini</span>
                 </button>
+              )}
+              {geoError && (
+                <div className="px-2.5 py-1.5 text-[10.5px] font-medium text-[#9a5508] bg-[#fef8ec] rounded-lg">
+                  {geoError}
+                </div>
               )}
               <div className="px-2.5 py-2 text-[11.5px] text-slate-500 flex items-center gap-2">
                 <Navigation className="w-3.5 h-3.5 text-slate-400 shrink-0" />

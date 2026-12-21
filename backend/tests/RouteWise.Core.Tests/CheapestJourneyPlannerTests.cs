@@ -10,7 +10,7 @@ public class CheapestJourneyPlannerTests
     {
         var graph = new TransportGraph();
         foreach (var id in new[] { "A", "B", "C", "D" })
-            graph.AddPlace(new Place(id, id, id, 0, 0));
+            graph.AddPlace(new Place(id, id, id, 0, 0, HubType.TrainStation));
 
         graph.AddConnection(new Connection("A", "B", TransportMode.Train, 100m, TimeSpan.FromHours(5), DataQuality.Verified));
         graph.AddConnection(new Connection("B", "D", TransportMode.Bus, 50m, TimeSpan.FromHours(4), DataQuality.Estimated));
@@ -64,8 +64,8 @@ public class CheapestJourneyPlannerTests
     public void Returns_null_when_no_path_exists()
     {
         var graph = new TransportGraph();
-        graph.AddPlace(new Place("A", "A", "A", 0, 0));
-        graph.AddPlace(new Place("Z", "Z", "Z", 0, 0));
+        graph.AddPlace(new Place("A", "A", "A", 0, 0, HubType.TrainStation));
+        graph.AddPlace(new Place("Z", "Z", "Z", 0, 0, HubType.TrainStation));
 
         var journey = new CheapestJourneyPlanner().FindBest(graph, "A", "Z");
         Assert.Null(journey);

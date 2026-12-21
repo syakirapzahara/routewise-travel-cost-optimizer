@@ -64,9 +64,13 @@ public sealed class OsrmRoadRoutingService : IRoadRoutingService
                 }
             }
         }
-        catch
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Graceful degradation to Haversine below.
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            // Graceful degradation to Haversine below when public OSRM times out or is unreachable.
         }
 
         var fallbackKm = Math.Max(0.15, straightKm * 1.35);

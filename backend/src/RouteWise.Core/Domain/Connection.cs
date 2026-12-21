@@ -19,3 +19,5 @@ public sealed record Connection(
     IReadOnlyList<double[]>? Geometry = null,
     IReadOnlyList<string>? ViaPlaceIds = null,
     int BoardingBufferMinutes = 0);
+
+

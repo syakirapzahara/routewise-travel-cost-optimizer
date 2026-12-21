@@ -136,7 +136,7 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
                 if (allowedModes is not null && !allowedModes.Contains(leg.Mode))
                     continue;
 
-                if (leg.FareQuality == DataQuality.Unavailable || leg.FareRupiah is null)
+                if (leg.FareQuality == DataQuality.Unavailable || leg.FareRupiah is null || leg.FareRupiah < 0m)
                     continue;
 
                 if (current.Visited.Contains(leg.ToPlaceId))

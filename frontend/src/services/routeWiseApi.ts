@@ -48,7 +48,7 @@ function normalizePlace(p: any): PlacePoint {
     name: p.name ?? p.Name,
     city: p.city ?? p.City,
     address: p.address ?? p.Address ?? p.city ?? p.City,
-    hubType: p.hubType ?? p.HubType ?? 'TrainStation',
+    hubType: p.hubType ?? p.HubType ?? 'ExactLocation',
     latitude: Number(p.latitude ?? p.Latitude),
     longitude: Number(p.longitude ?? p.Longitude),
     isCustom: false,

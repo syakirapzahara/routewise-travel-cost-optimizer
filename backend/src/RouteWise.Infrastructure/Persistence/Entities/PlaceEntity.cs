@@ -20,7 +20,7 @@ public class PlaceEntity
     [MaxLength(192)]
     public string? Address { get; set; }
 
-    public HubType HubType { get; set; } = HubType.TrainStation;
+    public HubType HubType { get; set; } = HubType.ExactLocation;
 
     public double Latitude { get; set; }
     public double Longitude { get; set; }

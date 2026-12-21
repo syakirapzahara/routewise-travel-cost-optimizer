@@ -10,9 +10,9 @@ public class ParetoJourneyPlannerTests
     public void Surfaces_both_cheapest_and_fastest_non_dominated_routes()
     {
         var graph = new TransportGraph();
-        graph.AddPlace(new Place("JKT", "Gambir", "Jakarta", -6.1766, 106.8306));
-        graph.AddPlace(new Place("SBY", "Gubeng", "Surabaya", -7.2654, 112.7520));
-        graph.AddPlace(new Place("DPS", "Mengwi", "Denpasar", -8.5453, 115.1778));
+        graph.AddPlace(new Place("JKT", "Gambir", "Jakarta", -6.1766, 106.8306, HubType.TrainStation));
+        graph.AddPlace(new Place("SBY", "Gubeng", "Surabaya", -7.2654, 112.7520, HubType.TrainStation));
+        graph.AddPlace(new Place("DPS", "Mengwi", "Denpasar", -8.5453, 115.1778, HubType.BusTerminal));
 
         // Cheap slow overland
         graph.AddConnection(new Connection("JKT", "SBY", TransportMode.Train, 150_000m, TimeSpan.FromHours(10), DataQuality.Verified));
@@ -55,8 +55,8 @@ public class ParetoJourneyPlannerTests
     public void Prevents_unrealistic_ojek_to_walk_access_chaining()
     {
         var graph = new TransportGraph();
-        graph.AddPlace(new Place("H1", "Hub 1", "Jakarta", 0, 0));
-        graph.AddPlace(new Place("H2", "Hub 2", "Jakarta", 0, 0));
+        graph.AddPlace(new Place("H1", "Hub 1", "Jakarta", 0, 0, HubType.BusTerminal));
+        graph.AddPlace(new Place("H2", "Hub 2", "Jakarta", 0, 0, HubType.TrainStation));
         graph.AddConnection(new Connection("H1", "H2", TransportMode.Walk, 0m, TimeSpan.FromMinutes(5), DataQuality.Verified));
 
         var origin = new Place("CUSTOM_FROM", "Origin", "Jakarta", 0, 0, HubType.ExactLocation);
