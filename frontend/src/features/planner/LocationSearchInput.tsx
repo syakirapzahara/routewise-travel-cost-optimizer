@@ -141,7 +141,7 @@ export function LocationSearchInput({
         }`}
       >
         <span
-          className={`w-2 h-2 rounded-full shrink-0 ${
+          className={`relative z-20 w-2 h-2 rounded-full shrink-0 ${
             isFrom ? 'border-[2px] border-[#0d5259] bg-white' : 'bg-[#c4512b]'
           }`}
         />

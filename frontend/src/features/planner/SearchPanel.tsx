@@ -37,15 +37,19 @@ export function SearchPanel({
   const totalCount = FILTER_GROUPS.length;
 
   return (
-    <div className="px-3 pt-2.5 pb-2.5 bg-white border-b border-slate-900/[0.07] space-y-2">
-      {/* Specific Origin & Destination Inputs */}
+    <div className="px-3 pt-3 pb-2.5 bg-white border-b border-slate-200/80 space-y-2.5">
+      {/* Specific Origin & Destination Inputs with subtle vertical route rail */}
       <div className="grid grid-cols-[1fr_28px] gap-1.5 items-stretch">
-        <div className="space-y-1.5 min-w-0">
+        <div className="relative space-y-1.5 min-w-0">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[13.5px] top-[22px] bottom-[22px] w-px border-l border-dashed border-slate-300 z-10"
+          />
           <LocationSearchInput
             role="from"
             value={origin}
             hubs={hubs}
-            placeholder="Dari mana? (alamat, kampus, mall…)"
+            placeholder="Dari mana? (alamat, kampus, stasiun…)"
             isPickingOnMap={pickTarget === 'from'}
             onSelect={onSelectOrigin}
             onToggleMapPick={() => onToggleMapPick('from')}
@@ -54,7 +58,7 @@ export function SearchPanel({
             role="to"
             value={destination}
             hubs={hubs}
-            placeholder="Ke mana? (tujuan spesifik…)"
+            placeholder="Ke mana? (kota, tujuan spesifik…)"
             isPickingOnMap={pickTarget === 'to'}
             onSelect={onSelectDestination}
             onToggleMapPick={() => onToggleMapPick('to')}
@@ -66,7 +70,7 @@ export function SearchPanel({
           onClick={onSwap}
           title="Tukar asal dan tujuan"
           aria-label="Tukar asal dan tujuan"
-          className="rounded-lg border border-slate-900/[0.08] bg-[#f4f6f9] hover:bg-[#e7f3f4] hover:border-[#0d5259]/30 hover:text-[#0d5259] text-slate-500 grid place-items-center transition cursor-pointer"
+          className="rounded-lg border border-slate-200/90 bg-[#f6f8fb] hover:bg-[#e7f3f4] hover:border-[#0d5259]/30 hover:text-[#0d5259] text-slate-500 grid place-items-center transition cursor-pointer"
         >
           <ArrowUpDown className="w-3.5 h-3.5" />
         </button>
@@ -75,13 +79,13 @@ export function SearchPanel({
       {/* Slim Utility Footer: Hint + Collapsible Mode Filter Trigger */}
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10.5px] text-slate-400 truncate">
-          Cari alamat spesifik atau pin peta
+          Ketik lokasi spesifik atau pin di peta
         </span>
 
         <button
           type="button"
           onClick={() => setFiltersOpen((v) => !v)}
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10.5px] font-semibold shrink-0 transition cursor-pointer ${
+          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10.5px] font-semibold shrink-0 transition cursor-pointer ${
             filtersOpen || activeCount < totalCount
               ? 'bg-[#e7f3f4] border-[#0d5259]/30 text-[#0d5259]'
               : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'

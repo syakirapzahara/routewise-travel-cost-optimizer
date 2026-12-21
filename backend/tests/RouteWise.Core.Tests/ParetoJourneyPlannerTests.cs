@@ -71,4 +71,28 @@ public class ParetoJourneyPlannerTests
 
         Assert.Empty(routes);
     }
+
+    [Fact]
+    public void Prevents_absurd_backtracking_through_jakarta_when_routing_jatinangor_to_yogyakarta()
+    {
+        var graph = new TransportGraph();
+        graph.AddPlace(new Place("TRM_CLY", "Cileunyi", "Bandung", -6.9397, 107.7525, HubType.BusTerminal));
+        graph.AddPlace(new Place("TRM_KPR", "Kp Rambutan", "Jakarta", -6.3095, 106.8824, HubType.BusTerminal));
+        graph.AddPlace(new Place("KAI_KAC", "Stasiun Kiaracondong", "Bandung", -6.9250, 107.6468, HubType.TrainStation));
+        graph.AddPlace(new Place("KAI_LPN", "Stasiun Lempuyangan", "Yogyakarta", -7.7904, 110.3755, HubType.TrainStation));
+
+        // Artificially cheap reverse detour via Jakarta (130 km west then 430 km east!)
+        graph.AddConnection(new Connection("TRM_CLY", "TRM_KPR", TransportMode.Bus, 30_000m, TimeSpan.FromHours(3), DataQuality.Verified));
+        graph.AddConnection(new Connection("TRM_KPR", "KAI_LPN", TransportMode.Train, 50_000m, TimeSpan.FromHours(8), DataQuality.Verified));
+
+        // Realistic direct eastbound route via Kiaracondong -> Lempuyangan
+        graph.AddConnection(new Connection("TRM_CLY", "KAI_KAC", TransportMode.Bus, 10_000m, TimeSpan.FromMinutes(30), DataQuality.Estimated));
+        graph.AddConnection(new Connection("KAI_KAC", "KAI_LPN", TransportMode.Train, 84_000m, TimeSpan.FromHours(7), DataQuality.Verified));
+
+        var routes = new ParetoJourneyPlanner().FindParetoRoutes(graph, "TRM_CLY", "KAI_LPN");
+
+        Assert.Single(routes);
+        Assert.DoesNotContain(routes[0].Legs, l => l.ToPlaceId == "TRM_KPR" || l.FromPlaceId == "TRM_KPR");
+        Assert.Contains(routes[0].Legs, l => l.ToPlaceId == "KAI_KAC");
+    }
 }

@@ -316,7 +316,7 @@ export function TransitMap({
         lastCorridorKeyRef.current = corridorKey;
         map.fitBounds(boundsRef.current, {
           paddingTopLeft: [68, 108],
-          paddingBottomRight: [110, 68],
+          paddingBottomRight: [148, 68],
           maxZoom: 13,
           animate: true,
         });
@@ -410,7 +410,7 @@ export function TransitMap({
               if (boundsRef.current && mapRef.current) {
                 mapRef.current.fitBounds(boundsRef.current, {
                   paddingTopLeft: [68, 108],
-                  paddingBottomRight: [110, 68],
+                  paddingBottomRight: [148, 68],
                   maxZoom: 13,
                   animate: true,
                 });

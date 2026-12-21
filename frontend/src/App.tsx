@@ -215,16 +215,16 @@ export function App() {
         }}
       />
 
-      {/* Native 80%-zoom calibrated proportions: 296px | 304px | spacious Map */}
+      {/* Fluid 80%-zoom calibrated proportions: Column 1 | Column 2 | spacious Map (never clips!) */}
       <main
         className={`flex-1 grid min-h-0 overflow-hidden ${
           showInspector
-            ? 'grid-cols-1 lg:grid-cols-[296px_304px_1fr]'
-            : 'grid-cols-1 lg:grid-cols-[316px_1fr]'
+            ? 'grid-cols-1 lg:grid-cols-[clamp(268px,23vw,304px)_clamp(284px,24.5vw,324px)_1fr]'
+            : 'grid-cols-1 lg:grid-cols-[clamp(290px,25vw,324px)_1fr]'
         }`}
       >
         {/* Column 1: Planner + Discovery / Pareto Route List */}
-        <aside className="flex flex-col bg-[#f4f6f9] border-r border-slate-900/[0.08] min-h-0 overflow-hidden z-20">
+        <aside className="flex flex-col bg-[#f5f7fa] border-r border-slate-200/80 min-h-0 min-w-0 overflow-hidden z-20">
           <SearchPanel
             origin={origin}
             destination={destination}

@@ -2,6 +2,7 @@ import { BOARDING_BUFFER_MINUTES } from '../config/transitConfig';
 import { PREVIEW_CONNECTIONS } from '../data/previewNetwork';
 import type { DataQuality, JourneyLeg, JourneyOption, PlacePoint, TransportMode } from '../types/transit';
 import { formatDuration, formatShortRupiah } from '../utils/format';
+import { haversineKm } from './fareModels';
 
 export function computeOverallQuality(legs: JourneyLeg[]): DataQuality {
   if (legs.some((l) => l.fareQuality === 'Unavailable')) return 'Unavailable';
@@ -37,6 +38,12 @@ function consolidateContinuousLegs(
       const viaName = placesById.get(viaId)?.name.split('(')[0].trim() || viaId;
       const viaIds = [...(prev.viaPlaceIds ?? []), viaId];
       const viaNames = [...(prev.viaStopNames ?? []), viaName];
+      const systemLabel =
+        prev.fareSystem === 'CL_BDG'
+          ? 'Commuter Line Bandung Raya'
+          : prev.fareSystem === 'KRL_YOG'
+            ? 'KRL Jogja–Solo'
+            : `${prev.mode} terintegrasi`;
       merged[merged.length - 1] = {
         ...prev,
         toPlaceId: leg.toPlaceId,
@@ -45,7 +52,7 @@ function consolidateContinuousLegs(
         fareQuality: worstQuality(prev.fareQuality, leg.fareQuality),
         viaPlaceIds: viaIds,
         viaStopNames: viaNames,
-        note: `${prev.mode} terintegrasi (via ${viaNames.slice(0, 2).join(', ')})`,
+        note: `${systemLabel} (via ${viaNames.slice(0, 2).join(', ')})`,
       };
     } else {
       merged.push({ ...leg, viaPlaceIds: leg.viaPlaceIds ?? [], viaStopNames: leg.viaStopNames ?? [] });
@@ -62,6 +69,7 @@ interface SearchLabel {
   bufferMinutes: number;
   totalMinutes: number;
   transfers: number;
+  traveledKm: number;
   visited: Set<string>;
   legs: JourneyLeg[];
 }
@@ -74,6 +82,15 @@ export function findParetoPreviewRoutes(
   placesById: Map<string, PlacePoint>
 ): JourneyOption[] {
   if (!fromId || !toId || fromId === toId) return [];
+
+  const originPlace = placesById.get(fromId);
+  const destPlace = placesById.get(toId);
+  const directKm =
+    originPlace && destPlace
+      ? haversineKm(originPlace.latitude, originPlace.longitude, destPlace.latitude, destPlace.longitude)
+      : 0;
+  const hasGeoCoords = Boolean(originPlace && destPlace && directKm > 0.01);
+  const maxAllowedTotalKm = Math.max(directKm * 1.65, directKm + 75);
 
   const adj = new Map<string, JourneyLeg[]>();
   const addEdge = (conn: JourneyLeg) => {
@@ -97,6 +114,7 @@ export function findParetoPreviewRoutes(
       bufferMinutes: 0,
       totalMinutes: 0,
       transfers: 0,
+      traveledKm: 0,
       visited: new Set([fromId]),
       legs: [],
     },
@@ -111,7 +129,7 @@ export function findParetoPreviewRoutes(
   const isDominated = (cand: SearchLabel, list: SearchLabel[]) => list.some((e) => dominates(e, cand));
 
   let iterations = 0;
-  while (queue.length > 0 && iterations < 7500) {
+  while (queue.length > 0 && iterations < 10000) {
     iterations++;
     queue.sort((a, b) => a.cost / 10000 + a.totalMinutes / 10 - (b.cost / 10000 + b.totalMinutes / 10));
     const current = queue.shift()!;
@@ -131,6 +149,8 @@ export function findParetoPreviewRoutes(
 
     if (current.legs.length >= 8) continue;
 
+    const currPlace = placesById.get(current.node);
+
     for (const leg of adj.get(current.node) ?? []) {
       if (current.visited.has(leg.toPlaceId)) continue;
       if (leg.fareQuality === 'Unavailable') continue;
@@ -140,6 +160,45 @@ export function findParetoPreviewRoutes(
         const prevAccess = prevLeg.mode === 'Ojek' || prevLeg.mode === 'Walk';
         const nextAccess = leg.mode === 'Ojek' || leg.mode === 'Walk';
         if (prevAccess && nextAccess) continue;
+      }
+
+      // Geographic detour ceiling & anti-backtracking guard
+      let nextTraveledKm = current.traveledKm;
+      if (hasGeoCoords && currPlace && destPlace) {
+        const nextPlace = placesById.get(leg.toPlaceId);
+        if (nextPlace) {
+          const legKm = haversineKm(
+            currPlace.latitude,
+            currPlace.longitude,
+            nextPlace.latitude,
+            nextPlace.longitude
+          );
+          const remCurr = haversineKm(
+            currPlace.latitude,
+            currPlace.longitude,
+            destPlace.latitude,
+            destPlace.longitude
+          );
+          const remNext = haversineKm(
+            nextPlace.latitude,
+            nextPlace.longitude,
+            destPlace.latitude,
+            destPlace.longitude
+          );
+
+          nextTraveledKm = current.traveledKm + legKm;
+
+          if (directKm >= 35 && nextTraveledKm + remNext > maxAllowedTotalKm) {
+            continue;
+          }
+
+          if (directKm >= 60 && legKm >= 45) {
+            const maxBackwardKm = nextPlace.hubType === 'Airport' ? 75 : 28;
+            if (remNext > remCurr + maxBackwardKm) {
+              continue;
+            }
+          }
+        }
       }
 
       const sameSystem =
@@ -163,6 +222,7 @@ export function findParetoPreviewRoutes(
         bufferMinutes: nextBuf,
         totalMinutes: nextInVeh + nextBuf,
         transfers: current.transfers + addedTransfer,
+        traveledKm: nextTraveledKm,
         visited: nextVisited,
         legs: [
           ...current.legs,
@@ -228,6 +288,7 @@ export function attachParetoMetadata(journeys: JourneyOption[]): JourneyOption[]
       : b
   );
 
+  // Only label as "Seimbang" if strictly faster than cheapest (genuinely balancing cost vs speed)
   let balanced: JourneyOption | null = null;
   if (journeys.length >= 3) {
     const minC = cheapest.totalFareRupiah;
@@ -237,6 +298,7 @@ export function attachParetoMetadata(journeys: JourneyOption[]): JourneyOption[]
     let bestDist = Infinity;
     for (const j of journeys) {
       if (j === cheapest || j === fastest) continue;
+      if (j.totalMinutes >= cheapest.totalMinutes) continue;
       const nc = maxC === minC ? 0 : (j.totalFareRupiah - minC) / (maxC - minC);
       const nt = maxT === minT ? 0 : (j.totalMinutes - minT) / (maxT - minT);
       const dist = Math.hypot(nc, nt);
@@ -262,6 +324,9 @@ export function attachParetoMetadata(journeys: JourneyOption[]): JourneyOption[]
     } else if (j === balanced) {
       strategyTag = 'balanced';
       strategyLabel = 'Seimbang';
+    } else if (j.transferCount < cheapest.transferCount) {
+      strategyTag = 'pareto';
+      strategyLabel = 'Minim Transit';
     }
 
     let tradeoffNote: string | null = null;

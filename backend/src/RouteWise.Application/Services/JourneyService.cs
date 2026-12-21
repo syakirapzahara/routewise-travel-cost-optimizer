@@ -22,15 +22,24 @@ public sealed class JourneyService : IJourneyService
         new Dictionary<HubType, double>
         {
             [HubType.TransJakartaStop] = 5.5,
-            [HubType.KrlStation] = 8.0,
+            [HubType.KrlStation] = 12.0,
             [HubType.MrtStation] = 10.0,
             [HubType.LrtStation] = 10.0,
-            [HubType.ShuttlePool] = 20.0,
-            [HubType.BusTerminal] = 25.0,
+            [HubType.ShuttlePool] = 22.0,
+            [HubType.BusTerminal] = 30.0,
             [HubType.HighSpeedRail] = 28.0,
-            [HubType.TrainStation] = 32.0,
+            [HubType.TrainStation] = 35.0,
             [HubType.FerryPort] = 30.0,
-            [HubType.Airport] = 48.0,
+            [HubType.Airport] = 55.0,
+        };
+
+    private static readonly IReadOnlyDictionary<HubType, int> CategoryMaxHubs =
+        new Dictionary<HubType, int>
+        {
+            [HubType.TrainStation] = 2,
+            [HubType.BusTerminal] = 2,
+            [HubType.ShuttlePool] = 2,
+            [HubType.KrlStation] = 2,
         };
 
     private readonly ITransportGraphRepository _repository;
@@ -185,15 +194,20 @@ public sealed class JourneyService : IJourneyService
             .ToList();
 
         var selected = new List<Place>();
-        var seenTypes = new HashSet<HubType>();
+        var typeCounts = new Dictionary<HubType, int>();
 
         foreach (var item in ranked)
         {
             var maxRadius = CategoryMaxRadiusKm.GetValueOrDefault(item.Hub.HubType, 25.0);
             if (item.DistKm > maxRadius) continue;
-            if (!seenTypes.Add(item.Hub.HubType)) continue;
+
+            var maxForType = CategoryMaxHubs.GetValueOrDefault(item.Hub.HubType, 1);
+            var currentCount = typeCounts.GetValueOrDefault(item.Hub.HubType, 0);
+            if (currentCount >= maxForType) continue;
+
+            typeCounts[item.Hub.HubType] = currentCount + 1;
             selected.Add(item.Hub);
-            if (selected.Count >= 7) break;
+            if (selected.Count >= 10) break;
         }
 
         if (selected.Count == 0 && ranked.Count > 0)

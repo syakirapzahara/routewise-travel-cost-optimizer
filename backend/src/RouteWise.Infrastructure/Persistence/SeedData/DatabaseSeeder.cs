@@ -5,8 +5,8 @@ using RouteWise.Infrastructure.Persistence.Entities;
 namespace RouteWise.Infrastructure.Persistence.SeedData;
 
 /// <summary>
-/// Seeds the Indonesian typed multimodal hub network (urban MRT/KRL/LRT/TransJakarta,
-/// intercity Shuttle pools, Bus terminals, Whoosh HSR, KAI stations, Ferry ports, Airports).
+/// Seeds the Indonesian typed multimodal hub network (urban MRT/KRL/LRT/TransJakarta/Commuter Line,
+/// intercity Shuttle pools, Bus terminals, Whoosh HSR, KAI Ekonomi & Eksekutif stations, Ferry ports, Airports).
 /// </summary>
 public static class DatabaseSeeder
 {
@@ -45,18 +45,30 @@ public static class DatabaseSeeder
             P("WHO_HLM", "Stasiun Whoosh Halim (KCIC)",               "Jakarta Timur",   "Jl. Akses Kereta Cepat, Makasar", HubType.HighSpeedRail, -6.2458, 106.8856),
             P("CGK",     "Bandara Soekarno-Hatta (CGK)",              "Tangerang",       "Pajang, Benda, Tangerang",        HubType.Airport,       -6.1256, 106.6559),
 
-            // Bandung & Jatinangor
+            // Bandung Raya, Jatinangor & West Java
             P("SHT_JTN", "Pool Shuttle Jatinangor (Depan Jatos)",     "Jatinangor",      "Jl. Raya Jatinangor No. 150",     HubType.ShuttlePool,   -6.9334, 107.7722),
             P("TRM_CLY", "Pool Bus / Gerbang Tol Cileunyi",           "Cileunyi",        "Jl. Raya Cileunyi, Kab. Bandung", HubType.BusTerminal,   -6.9397, 107.7525),
+            P("KRL_RCK", "Stasiun Rancaekek (Commuter Line)",         "Rancaekek",       "Jl. Stasiun Rancaekek, Kab. Bandung", HubType.KrlStation, -6.9598, 107.7568),
+            P("KRL_CBR", "Stasiun Cimekar (Commuter Line)",           "Bandung Timur",   "Cinunuk, Cileunyi, Kab. Bandung", HubType.KrlStation,    -6.9422, 107.7176),
+            P("WHO_TGL", "Stasiun Whoosh Tegalluar Summarecon",       "Bandung Timur",   "Cibiru Hilir, Cileunyi",          HubType.HighSpeedRail, -6.9648, 107.7169),
+            P("KAI_KAC", "Stasiun Kiaracondong (KAI Ekonomi)",        "Bandung",         "Jl. Stasiun Kiaracondong, Bandung", HubType.TrainStation,-6.9250, 107.6468),
+            P("TRM_CCH", "Terminal Bus Cicaheum",                     "Bandung",         "Jl. A.H. Nasution, Kiaracondong", HubType.BusTerminal,   -6.9016, 107.6563),
+            P("TRM_LWP", "Terminal Bus Leuwipanjang",                 "Bandung",         "Jl. Soekarno-Hatta, Bojongloa",   HubType.BusTerminal,   -6.9467, 107.5944),
             P("SHT_PST", "Pool Shuttle Pasteur (Cititrans / DayTrans)","Bandung",        "Jl. Dr. Djunjunan (Pasteur)",     HubType.ShuttlePool,   -6.8937, 107.5865),
             P("SHT_DU",  "Pool Shuttle Dipatiukur (Cititrans / Jackal)","Bandung",       "Jl. Dipati Ukur, Coblong",        HubType.ShuttlePool,   -6.8906, 107.6152),
-            P("WHO_TGL", "Stasiun Whoosh Tegalluar Summarecon",       "Bandung Timur",   "Cibiru Hilir, Cileunyi",          HubType.HighSpeedRail, -6.9648, 107.7169),
             P("BDG",     "Stasiun Bandung (Hall)",                    "Bandung",         "Jl. Stasiun Barat, Kebon Jeruk",  HubType.TrainStation,  -6.9126, 107.6024),
+            P("KJT",     "Bandara Internasional Kertajati (KJT)",     "Majalengka",      "Kertajati, Majalengka, Jawa Barat", HubType.Airport,     -6.6524, 108.1656),
+            P("CRB",     "Stasiun Cirebon",                           "Cirebon",         "Jl. Siliwangi, Kejaksan, Cirebon",HubType.TrainStation,  -6.7056, 108.5554),
 
-            // Central & East Java + Bali
+            // Central Java & DIY
             P("SMG",     "Stasiun Semarang Tawang",                   "Semarang",        "Jl. Taman Tawang No. 1",          HubType.TrainStation,  -6.9643, 110.4278),
             P("YOG",     "Stasiun Yogyakarta (Tugu)",                 "Yogyakarta",      "Jl. Margo Utomo, Gedong Tengen",  HubType.TrainStation,  -7.7892, 110.3635),
+            P("KAI_LPN", "Stasiun Lempuyangan (KAI Ekonomi)",         "Yogyakarta",      "Jl. Lempuyangan, Danurejan",      HubType.TrainStation,  -7.7904, 110.3755),
             P("TRM_GIW", "Terminal Bus Giwangan",                     "Yogyakarta",      "Jl. Imogiri Timur, Umbulharjo",   HubType.BusTerminal,   -7.8342, 110.3924),
+            P("YIA",     "Bandara Internasional Yogyakarta (YIA)",    "Kulon Progo",     "Temon, Kulon Progo, DIY",         HubType.Airport,       -7.9056, 110.0581),
+            P("SLO",     "Stasiun Solo Balapan",                      "Surakarta",       "Jl. Wolter Monginsidi, Banjarsari", HubType.TrainStation,-7.5572, 110.8214),
+
+            // East Java & Bali
             P("SBY",     "Stasiun Surabaya Gubeng",                   "Surabaya",        "Jl. Gubeng Masjid, Tambaksari",   HubType.TrainStation,  -7.2654, 112.7520),
             P("TRM_BGS", "Terminal Bus Purabaya (Bungurasih)",        "Surabaya",        "Jl. Letjen Sutoyo, Waru",         HubType.BusTerminal,   -7.3511, 112.7250),
             P("SUB",     "Bandara Internasional Juanda (SUB)",        "Surabaya",        "Jl. Ir. H. Juanda, Sedati",       HubType.Airport,       -7.3798, 112.7868),
@@ -84,22 +96,36 @@ public static class DatabaseSeeder
         Bi("TJ_SLP", "KAI_PSE", TransportMode.TransJakarta, 3_500m, 36, DataQuality.Verified, "Koridor 9 → 2 via Senen", "TJ", 0m);
 
         // Interchanges
-        Bi("TJ_SMG",  "SHT_SMG", TransportMode.Walk, 0m, 4, DataQuality.Verified, "Jalan kaki 250m ke Plaza Semanggi");
-        Bi("KRL_SUD", "MRT_DKA", TransportMode.Walk, 0m, 4, DataQuality.Verified, "Terowongan Kendal Dukuh Atas (250m)");
-        Bi("MRT_DKA", "LRT_DKA", TransportMode.Walk, 0m, 7, DataQuality.Verified, "JPO Integrasi Dukuh Atas (500m)");
-        Bi("KRL_SUD", "LRT_DKA", TransportMode.Walk, 0m, 7, DataQuality.Verified, "JPO Integrasi Dukuh Atas (500m)");
+        Bi("TJ_SMG",  "SHT_SMG", TransportMode.Walk, 0m,  4, DataQuality.Verified, "Jalan kaki 250m ke Plaza Semanggi");
+        Bi("KRL_SUD", "MRT_DKA", TransportMode.Walk, 0m,  4, DataQuality.Verified, "Terowongan Kendal Dukuh Atas (250m)");
+        Bi("MRT_DKA", "LRT_DKA", TransportMode.Walk, 0m,  7, DataQuality.Verified, "JPO Integrasi Dukuh Atas (500m)");
+        Bi("KRL_SUD", "LRT_DKA", TransportMode.Walk, 0m,  7, DataQuality.Verified, "JPO Integrasi Dukuh Atas (500m)");
+        Bi("KAI_LPN", "YOG",     TransportMode.Walk, 0m, 18, DataQuality.Verified, "Jalan kaki 1,4 km (Lempuyangan–Tugu)");
 
         // MRT Jakarta (Integrated single-line)
         Bi("MRT_LBB", "MRT_BLM", TransportMode.MRT, 7_000m, 13, DataQuality.Verified, "MRT Lin Utara–Selatan", "MRT", 4_000m);
         Bi("MRT_BLM", "MRT_SNY", TransportMode.MRT, 5_000m,  6, DataQuality.Verified, "MRT Lin Utara–Selatan", "MRT", 2_000m);
         Bi("MRT_SNY", "MRT_DKA", TransportMode.MRT, 5_000m,  8, DataQuality.Verified, "MRT Lin Utara–Selatan", "MRT", 2_000m);
 
-        // KRL + KA Bandara + LRT
+        // Jakarta KRL + KA Bandara + LRT
         Bi("KRL_PLM", "KRL_SUD", TransportMode.KRL,   3_000m, 18, DataQuality.Verified, "KRL Rangkasbitung → Tanah Abang → Sudirman", "KRL", 0m);
         Bi("KRL_UI",  "KRL_SUD", TransportMode.KRL,   4_000m, 34, DataQuality.Verified, "KRL Lin Bogor (UI → Manggarai → Sudirman)", "KRL", 1_000m);
         Bi("KRL_SUD", "KAI_PSE", TransportMode.KRL,   3_000m, 24, DataQuality.Verified, "KRL Lin Lingkar (Sudirman–Pasar Senen)", "KRL", 0m);
         Bi("KRL_SUD", "CGK",     TransportMode.Train, 70_000m, 48, DataQuality.Verified, "KA Bandara Soekarno-Hatta (BNI City–CGK)");
         Bi("LRT_DKA", "WHO_HLM", TransportMode.LRT,   12_000m, 22, DataQuality.Verified, "LRT Jabodebek Lin Bekasi (Dukuh Atas–Halim)");
+
+        // Bandung Raya Urban Transit (Commuter Line Bandung Raya flat Rp 5.000 + local feeders)
+        Bi("KRL_RCK", "KRL_CBR", TransportMode.KRL,     5_000m,  8, DataQuality.Verified,  "Commuter Line Bandung Raya (Rancaekek–Cimekar)", "CL_BDG", 0m);
+        Bi("KRL_CBR", "KAI_KAC", TransportMode.KRL,     5_000m, 14, DataQuality.Verified,  "Commuter Line Bandung Raya (Cimekar–Kiaracondong)", "CL_BDG", 0m);
+        Bi("KAI_KAC", "BDG",     TransportMode.KRL,     5_000m, 12, DataQuality.Verified,  "Commuter Line Bandung Raya (Kiaracondong–Bandung)", "CL_BDG", 0m);
+        Bi("KRL_CBR", "WHO_TGL", TransportMode.Shuttle, 15_000m, 12, DataQuality.Estimated, "Feeder DAMRI Cimekar–Whoosh Tegalluar");
+        Bi("TRM_CLY", "SHT_JTN", TransportMode.Bus,     5_000m, 15, DataQuality.Estimated, "Angkot Cileunyi–Jatinangor");
+        Bi("TRM_CLY", "TRM_CCH", TransportMode.Bus,     5_000m, 32, DataQuality.Verified,  "Trans Metro Pasundan / DAMRI Cileunyi–Cicaheum");
+        Bi("TRM_CLY", "KAI_KAC", TransportMode.Bus,    10_000m, 30, DataQuality.Estimated, "Angkot / DAMRI Cileunyi–Kiaracondong");
+        Bi("SHT_PST", "BDG",     TransportMode.Ojek,   18_000m, 18, DataQuality.Estimated, "Est. GoRide / GrabBike · 4,2 km");
+        Bi("SHT_DU",  "BDG",     TransportMode.Ojek,   17_000m, 16, DataQuality.Estimated, "Est. GoRide / GrabBike · 3,8 km");
+        Bi("SHT_JTN", "KJT",     TransportMode.Shuttle, 80_000m, 65, DataQuality.Estimated, "DAMRI / Cititrans Tol Cisumdawu (Jatinangor–Kertajati)");
+        Bi("SHT_PST", "KJT",     TransportMode.Shuttle, 90_000m, 85, DataQuality.Estimated, "DAMRI / Cititrans Tol Cisumdawu (Bandung–Kertajati)");
 
         // Jakarta & Bodetabek <-> Jatinangor / Bandung
         Bi("SHT_SLP", "SHT_JTN", TransportMode.Shuttle, 115_000m, 195, DataQuality.Estimated, "DayTrans / Cititrans Slipi–Jatinangor");
@@ -113,21 +139,46 @@ public static class DatabaseSeeder
         Bi("SHT_DPK", "SHT_PST", TransportMode.Shuttle, 105_000m, 170, DataQuality.Estimated, "Arnes / Baraya Margonda–Pasteur");
         Bi("TRM_KPR", "TRM_CLY", TransportMode.Bus,      60_000m, 195, DataQuality.Verified,  "Bus Primajasa AC (Kp. Rambutan–Cileunyi)");
         Bi("TRM_KLD", "TRM_CLY", TransportMode.Bus,      65_000m, 220, DataQuality.Estimated, "Bus Primajasa / MGI (Kalideres–Cileunyi)");
-        Bi("TRM_CLY", "SHT_JTN", TransportMode.Bus,       5_000m,  15, DataQuality.Estimated, "Angkot Cileunyi–Jatinangor");
+        Bi("TRM_KPR", "TRM_LWP", TransportMode.Bus,      65_000m, 185, DataQuality.Verified,  "Bus Primajasa AC (Kp. Rambutan–Leuwipanjang)");
         Bi("WHO_HLM", "WHO_TGL", TransportMode.Whoosh,  200_000m,  46, DataQuality.Verified,  "KCIC Whoosh Premium Economy (Halim–Tegalluar)");
         Bi("JKT",     "BDG",     TransportMode.Train,   150_000m, 175, DataQuality.Verified,  "KA Parahyangan (Gambir–Bandung)");
-        Bi("SHT_PST", "BDG",     TransportMode.Ojek,     18_000m,  18, DataQuality.Estimated, "Est. GoRide / GrabBike · 4,2 km");
-        Bi("SHT_DU",  "BDG",     TransportMode.Ojek,     17_000m,  16, DataQuality.Estimated, "Est. GoRide / GrabBike · 3,8 km");
 
-        // Java <-> Bali
-        Bi("KAI_PSE", "SBY",     TransportMode.Train,  150_000m, 660, DataQuality.Verified,  "KA Jayakarta / Airlangga");
-        Bi("KAI_PSE", "YOG",     TransportMode.Train,  135_000m, 465, DataQuality.Verified,  "KA Bengawan / Progo");
+        // Bandung / Cileunyi <-> Central & East Java + Bali (Direct Eastbound Corridors!)
+        Bi("KAI_KAC", "KAI_LPN", TransportMode.Train,   84_000m, 435, DataQuality.Verified,  "KA Kahuripan / Pasundan PSO (Kiaracondong–Lempuyangan)");
+        Bi("KAI_KAC", "SLO",     TransportMode.Train,   84_000m, 485, DataQuality.Verified,  "KA Kahuripan / Pasundan (Kiaracondong–Solo)");
+        Bi("KAI_KAC", "SBY",     TransportMode.Train,   94_000m, 690, DataQuality.Verified,  "KA Pasundan PSO (Kiaracondong–Surabaya Gubeng)");
+        Bi("KAI_KAC", "MLG",     TransportMode.Train,  240_000m, 745, DataQuality.Verified,  "KA Malabar Ekonomi (Kiaracondong–Malang)");
+        Bi("BDG",     "YOG",     TransportMode.Train,  220_000m, 390, DataQuality.Verified,  "KA Lodaya / Argo Wilis (Bandung–Yogyakarta Tugu)");
+        Bi("BDG",     "SLO",     TransportMode.Train,  240_000m, 440, DataQuality.Verified,  "KA Lodaya / Argo Wilis (Bandung–Solo Balapan)");
+        Bi("BDG",     "SMG",     TransportMode.Train,  185_000m, 410, DataQuality.Verified,  "KA Harina / Ciremai (Bandung–Semarang Tawang)");
+        Bi("BDG",     "SBY",     TransportMode.Train,  390_000m, 615, DataQuality.Verified,  "KA Argo Wilis / Turangga (Bandung–Surabaya)");
+        Bi("BDG",     "CRB",     TransportMode.Train,  115_000m, 225, DataQuality.Verified,  "KA Ciremai / Harina (Bandung–Cirebon)");
+        Bi("TRM_CLY", "TRM_GIW", TransportMode.Bus,    145_000m, 510, DataQuality.Estimated, "Bus AKAP Budiman / Sugeng Rahayu (Cileunyi–Giwangan)");
+        Bi("TRM_CLY", "TRM_BGS", TransportMode.Bus,    250_000m, 750, DataQuality.Estimated, "Bus AKAP Sugeng Rahayu / Eka (Cileunyi–Purabaya)");
+        Bi("TRM_CCH", "TRM_GIW", TransportMode.Bus,    150_000m, 540, DataQuality.Estimated, "Bus AKAP Budiman / Pahala Kencana (Cicaheum–Giwangan)");
+        Bi("TRM_CCH", "DPS",     TransportMode.Bus,    460_000m,1320, DataQuality.Estimated, "Bus AKAP Gunung Harta / Pahala Kencana (Bandung–Bali)");
+
+        // Yogyakarta / Solo Urban & Airport Rail
+        Bi("KAI_LPN", "YOG",     TransportMode.KRL,      8_000m,   5, DataQuality.Verified,  "KRL Jogja–Solo (Lempuyangan–Tugu)", "KRL_YOG", 0m);
+        Bi("KAI_LPN", "SLO",     TransportMode.KRL,      8_000m,  62, DataQuality.Verified,  "KRL Jogja–Solo (Lempuyangan–Solo Balapan)", "KRL_YOG", 0m);
+        Bi("YOG",     "YIA",     TransportMode.Train,   20_000m,  39, DataQuality.Verified,  "KA Bandara YIA Reguler (Tugu–YIA)");
+
+        // Jakarta / Cirebon / Central & East Java <-> Bali
+        Bi("KAI_PSE", "CRB",     TransportMode.Train,   85_000m, 175, DataQuality.Verified,  "KA Tegal Bahari / Airlangga (Pasar Senen–Cirebon)");
+        Bi("JKT",     "CRB",     TransportMode.Train,  185_000m, 160, DataQuality.Verified,  "KA Argo Cheribon (Gambir–Cirebon)");
+        Bi("CRB",     "SMG",     TransportMode.Train,   95_000m, 190, DataQuality.Verified,  "KA Kaligung / Ciremai (Cirebon–Semarang)");
+        Bi("KAI_PSE", "SBY",     TransportMode.Train,  150_000m, 660, DataQuality.Verified,  "KA Jayakarta / Airlangga (Pasar Senen–Surabaya)");
+        Bi("KAI_PSE", "KAI_LPN", TransportMode.Train,   74_000m, 465, DataQuality.Verified,  "KA Bengawan PSO (Pasar Senen–Lempuyangan)");
+        Bi("KAI_PSE", "YOG",     TransportMode.Train,  135_000m, 450, DataQuality.Verified,  "KA Progo / Bogowonto (Pasar Senen–Yogyakarta)");
         Bi("KAI_PSE", "SMG",     TransportMode.Train,  115_000m, 345, DataQuality.Verified,  "KA Airlangga / Tawang Jaya");
         Bi("JKT",     "YOG",     TransportMode.Train,  390_000m, 390, DataQuality.Verified,  "KA Taksaka Eksekutif");
         Bi("JKT",     "SBY",     TransportMode.Train,  540_000m, 495, DataQuality.Verified,  "KA Argo Bromo Anggrek / Bima");
-        Bi("BDG",     "YOG",     TransportMode.Train,  195_000m, 410, DataQuality.Verified,  "KA Lodaya / Malabar");
         Bi("SMG",     "SBY",     TransportMode.Train,  105_000m, 245, DataQuality.Verified,  "KA Ambarawa / Dharmawangsa");
-        Bi("YOG",     "SBY",     TransportMode.Train,   95_000m, 255, DataQuality.Verified,  "KA Sri Tanjung / Sancaka");
+        Bi("SMG",     "SLO",     TransportMode.Train,   75_000m, 135, DataQuality.Verified,  "KA Joglosemarkerto (Semarang–Solo)");
+        Bi("KAI_LPN", "SBY",     TransportMode.Train,   88_000m, 285, DataQuality.Verified,  "KA Sri Tanjung / Logawa (Lempuyangan–Surabaya)");
+        Bi("KAI_LPN", "BWI",     TransportMode.Train,   88_000m, 750, DataQuality.Verified,  "KA Sri Tanjung PSO (Lempuyangan–Ketapang)");
+        Bi("YOG",     "SBY",     TransportMode.Train,  195_000m, 240, DataQuality.Verified,  "KA Sancaka (Yogyakarta–Surabaya Gubeng)");
+        Bi("SLO",     "SBY",     TransportMode.Train,   88_000m, 205, DataQuality.Verified,  "KA Sri Tanjung / Sancaka (Solo–Surabaya)");
         Bi("SBY",     "BWI",     TransportMode.Train,   88_000m, 360, DataQuality.Verified,  "KA Sri Tanjung / Probowangi");
         Bi("SBY",     "MLG",     TransportMode.Train,   35_000m, 120, DataQuality.Verified,  "Commuter Line Penataran");
         Bi("MLG",     "BWI",     TransportMode.Train,   62_000m, 410, DataQuality.Verified,  "KA Tawang Alun");
@@ -136,13 +187,20 @@ public static class DatabaseSeeder
         Bi("TRM_PGB", "DPS",     TransportMode.Bus,    540_000m,1440, DataQuality.Estimated, "Bus AKAP Gunung Harta / Pahala Kencana");
         Bi("TRM_KPR", "TRM_GIW", TransportMode.Bus,    210_000m, 540, DataQuality.Estimated, "Bus AKAP Eksekutif (Kp. Rambutan–Giwangan)");
         Bi("TRM_BGS", "DPS",     TransportMode.Bus,    215_000m, 660, DataQuality.Estimated, "Bus Malam Purabaya–Terminal Mengwi");
-        Bi("SBY",     "TRM_BGS", TransportMode.Ojek,    26_000m,  28, DataQuality.Estimated, "Ojek 10,5 km Gubeng–Purabaya");
-        Bi("SBY",     "SUB",     TransportMode.Ojek,    42_000m,  38, DataQuality.Estimated, "Ojek 17 km Gubeng–Juanda");
-        Bi("TRM_GIW", "YOG",     TransportMode.Ojek,    18_000m,  20, DataQuality.Estimated, "Ojek 6,5 km Giwangan–St. Tugu");
-        Bi("CGK",     "NGU",     TransportMode.Flight,1_180_000m,115, DataQuality.Estimated, "Penerbangan langsung CGK–DPS");
-        Bi("CGK",     "SUB",     TransportMode.Flight,  880_000m, 90, DataQuality.Estimated, "Penerbangan langsung CGK–SUB");
-        Bi("SUB",     "NGU",     TransportMode.Flight,  620_000m, 60, DataQuality.Estimated, "Penerbangan langsung SUB–DPS");
-        Bi("NGU",     "DPS",     TransportMode.Bus,     20_000m,  70, DataQuality.Verified,  "Trans Metro Dewata (Bandara–Mengwi)");
+        Bi("SBY",     "TRM_BGS", TransportMode.Ojek,    26_000m,  28, DataQuality.Estimated, "Est. GoRide / GrabBike · 10,5 km");
+        Bi("SBY",     "SUB",     TransportMode.Ojek,    42_000m,  38, DataQuality.Estimated, "Est. GoRide / GrabBike · 17 km");
+        Bi("TRM_GIW", "YOG",     TransportMode.Ojek,    24_000m,  20, DataQuality.Estimated, "Est. GoRide / GrabBike · 6,5 km");
+        Bi("TRM_GIW", "KAI_LPN", TransportMode.Ojek,    22_000m,  18, DataQuality.Estimated, "Est. GoRide / GrabBike · 5,8 km");
+
+        // Domestic Flights
+        Bi("CGK",     "YIA",     TransportMode.Flight,  820_000m,  75, DataQuality.Estimated, "Penerbangan langsung CGK–YIA");
+        Bi("CGK",     "SUB",     TransportMode.Flight,  880_000m,  90, DataQuality.Estimated, "Penerbangan langsung CGK–SUB");
+        Bi("CGK",     "NGU",     TransportMode.Flight,1_180_000m, 115, DataQuality.Estimated, "Penerbangan langsung CGK–DPS");
+        Bi("KJT",     "SUB",     TransportMode.Flight,  890_000m,  85, DataQuality.Estimated, "Penerbangan langsung KJT–SUB");
+        Bi("KJT",     "NGU",     TransportMode.Flight,  980_000m,  95, DataQuality.Estimated, "Penerbangan langsung KJT–DPS");
+        Bi("YIA",     "NGU",     TransportMode.Flight,  850_000m,  80, DataQuality.Estimated, "Penerbangan langsung YIA–DPS");
+        Bi("SUB",     "NGU",     TransportMode.Flight,  620_000m,  60, DataQuality.Estimated, "Penerbangan langsung SUB–DPS");
+        Bi("NGU",     "DPS",     TransportMode.Bus,      20_000m,  70, DataQuality.Verified,  "Trans Metro Dewata (Bandara–Mengwi)");
 
         db.Connections.AddRange(connections);
         await db.SaveChangesAsync(ct);

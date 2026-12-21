@@ -7,16 +7,17 @@ namespace RouteWise.Core.Routing;
 ///
 /// Production transit rules enforced:
 /// - Integrated fare-system continuity (e.g. TransJakarta flat Rp 3.500 across corridors,
-///   continuous MRT rides without double base fares).
+///   Commuter Line Bandung Raya / KRL Jogja-Solo flat fares, continuous MRT rides).
 /// - Continuous same-system leg consolidation (preserving intermediate via-stops for map rendering).
 /// - Realistic per-mode boarding/transfer buffers (via <see cref="BoardingBufferPolicy"/>).
+/// - Geographic detour ceiling & anti-backtracking guard (prevents absurd reverse-direction routing).
 /// - Disallows unrealistic access chaining (Ojek/Walk -> Ojek/Walk).
 /// - Thread-safe overlay of per-request virtual exact-location origin/destination nodes.
 /// </summary>
 public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
 {
     private const int MaxRawHops = 8;
-    private const int MaxIterations = 8000;
+    private const int MaxIterations = 10000;
 
     private sealed record SearchLabel(
         string NodeId,
@@ -25,6 +26,7 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
         int InVehicleMinutes,
         int BufferMinutes,
         int Transfers,
+        double TraveledKm,
         HashSet<string> Visited,
         List<Connection> Legs)
     {
@@ -55,8 +57,18 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
                 virtualPlaceMap[vp.Id] = vp;
         }
 
-        if (!HasPlace(graph, virtualPlaceMap, fromPlaceId) || !HasPlace(graph, virtualPlaceMap, toPlaceId))
+        var originPlace = ResolvePlace(fromPlaceId, graph, virtualPlaceMap);
+        var destPlace = ResolvePlace(toPlaceId, graph, virtualPlaceMap);
+        if (originPlace is null || destPlace is null)
             return Array.Empty<Journey>();
+
+        var directKm = FareModels.HaversineKm(
+            originPlace.Latitude, originPlace.Longitude,
+            destPlace.Latitude, destPlace.Longitude);
+        var hasGeoCoords = directKm > 0.01 &&
+            !(originPlace.Latitude == 0 && originPlace.Longitude == 0) &&
+            !(destPlace.Latitude == 0 && destPlace.Longitude == 0);
+        var maxAllowedTotalKm = Math.Max(directKm * 1.65, directKm + 75.0);
 
         var virtualAdj = new Dictionary<string, List<Connection>>(StringComparer.OrdinalIgnoreCase);
         if (virtualConnections is not null)
@@ -83,6 +95,7 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
             0,
             0,
             0,
+            0.0,
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { fromPlaceId },
             new List<Connection>());
 
@@ -116,6 +129,8 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
             if (current.Legs.Count >= MaxRawHops)
                 continue;
 
+            var currPlace = ResolvePlace(current.NodeId, graph, virtualPlaceMap);
+
             foreach (var leg in GetOutgoingConnections(graph, virtualAdj, current.NodeId))
             {
                 if (allowedModes is not null && !allowedModes.Contains(leg.Mode))
@@ -130,6 +145,39 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
                 var prevLeg = current.Legs.Count > 0 ? current.Legs[^1] : null;
                 if (prevLeg is not null && IsAccessMode(prevLeg.Mode) && IsAccessMode(leg.Mode))
                     continue;
+
+                var nextTraveledKm = current.TraveledKm;
+                if (hasGeoCoords && currPlace is not null)
+                {
+                    var nextPlace = ResolvePlace(leg.ToPlaceId, graph, virtualPlaceMap);
+                    if (nextPlace is not null && !(nextPlace.Latitude == 0 && nextPlace.Longitude == 0))
+                    {
+                        var legKm = FareModels.HaversineKm(
+                            currPlace.Latitude, currPlace.Longitude,
+                            nextPlace.Latitude, nextPlace.Longitude);
+                        var remCurr = FareModels.HaversineKm(
+                            currPlace.Latitude, currPlace.Longitude,
+                            destPlace.Latitude, destPlace.Longitude);
+                        var remNext = FareModels.HaversineKm(
+                            nextPlace.Latitude, nextPlace.Longitude,
+                            destPlace.Latitude, destPlace.Longitude);
+
+                        nextTraveledKm = current.TraveledKm + legKm;
+
+                        // 1. Detour ceiling: prevent absurdly long detours on intercity journeys
+                        if (directKm >= 35.0 && (nextTraveledKm + remNext) > maxAllowedTotalKm)
+                            continue;
+
+                        // 2. Anti-backtracking: never take a long intercity leg (>= 45 km)
+                        //    that moves significantly FURTHER away from the destination
+                        if (directKm >= 60.0 && legKm >= 45.0)
+                        {
+                            var maxBackwardKm = nextPlace.HubType == HubType.Airport ? 75.0 : 28.0;
+                            if (remNext > remCurr + maxBackwardKm)
+                                continue;
+                        }
+                    }
+                }
 
                 var sameFareSystem =
                     !string.IsNullOrEmpty(leg.FareSystem) &&
@@ -168,6 +216,7 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
                     current.InVehicleMinutes + (int)Math.Round(leg.Duration.TotalMinutes),
                     current.BufferMinutes + addedBuffer,
                     current.Transfers + addedTransfer,
+                    nextTraveledKm,
                     nextVisited,
                     nextLegs);
 
@@ -255,6 +304,7 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
         var cheapest = journeys.OrderBy(j => j.TotalFareRupiah).ThenBy(j => j.TotalDuration).First();
         var fastest = journeys.OrderBy(j => j.TotalDuration).ThenBy(j => j.TotalFareRupiah).First();
 
+        // Only consider routes strictly sitting between cheapest and fastest as "Seimbang"
         Journey? balanced = null;
         if (journeys.Count >= 3)
         {
@@ -267,6 +317,9 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
             foreach (var j in journeys)
             {
                 if (ReferenceEquals(j, cheapest) || ReferenceEquals(j, fastest))
+                    continue;
+
+                if (j.TotalDuration >= cheapest.TotalDuration)
                     continue;
 
                 var normCost = maxCost == minCost ? 0.0 : ((double)j.TotalFareRupiah - minCost) / (maxCost - minCost);
@@ -287,6 +340,7 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
                 : ReferenceEquals(j, cheapest) ? ("cheapest", "Termurah")
                 : ReferenceEquals(j, fastest) ? ("fastest", "Tercepat")
                 : ReferenceEquals(j, balanced) ? ("balanced", "Seimbang")
+                : j.TransferCount < cheapest.TransferCount ? ("pareto", "Minim Transit")
                 : ("pareto", "Alternatif");
 
             string? tradeoff = null;
@@ -296,7 +350,7 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
                 {
                     var saved = fastest.TotalFareRupiah - j.TotalFareRupiah;
                     if (saved >= 5_000m)
-                        tradeoff = $"Hemat {FormatShortRupiah(saved)} vs tercepat";
+                        tradeoff = $"Hemat {FormatShortRupiah(saved)}";
                 }
                 else if (ReferenceEquals(j, fastest) && cheapest.TotalDuration > j.TotalDuration)
                 {
@@ -307,7 +361,7 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
                 else if ((cheapest.TotalDuration - j.TotalDuration).TotalMinutes >= 15)
                 {
                     var fasterMins = (int)Math.Round((cheapest.TotalDuration - j.TotalDuration).TotalMinutes);
-                    tradeoff = $"{FormatDuration(fasterMins)} lebih cepat dr termurah";
+                    tradeoff = $"{FormatDuration(fasterMins)} lebih cepat";
                 }
             }
 
@@ -323,8 +377,12 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
     private static bool IsAccessMode(TransportMode mode) =>
         mode is TransportMode.Ojek or TransportMode.Walk;
 
-    private static bool HasPlace(TransportGraph graph, Dictionary<string, Place> virtualPlaces, string id) =>
-        graph.HasPlace(id) || virtualPlaces.ContainsKey(id);
+    private static Place? ResolvePlace(string id, TransportGraph graph, Dictionary<string, Place> virtualPlaces)
+    {
+        if (virtualPlaces.TryGetValue(id, out var vp))
+            return vp;
+        return graph.TryGetPlace(id, out var gp) ? gp : null;
+    }
 
     private static IEnumerable<Connection> GetOutgoingConnections(
         TransportGraph graph,

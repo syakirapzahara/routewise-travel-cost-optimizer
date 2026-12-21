@@ -19,15 +19,22 @@ const roadCache = new Map<string, RoadMetrics>();
 
 const CATEGORY_MAX_RADIUS_KM: Partial<Record<HubType, number>> = {
   TransJakartaStop: 5.5,
-  KrlStation: 8,
+  KrlStation: 12,
   MrtStation: 10,
   LrtStation: 10,
-  ShuttlePool: 20,
-  BusTerminal: 25,
+  ShuttlePool: 22,
+  BusTerminal: 30,
   HighSpeedRail: 28,
-  TrainStation: 32,
+  TrainStation: 35,
   FerryPort: 30,
-  Airport: 48,
+  Airport: 55,
+};
+
+const CATEGORY_MAX_HUBS: Partial<Record<HubType, number>> = {
+  TrainStation: 2,
+  BusTerminal: 2,
+  ShuttlePool: 2,
+  KrlStation: 2,
 };
 
 export async function getRoadMetrics(
@@ -83,7 +90,7 @@ export async function buildCategoryAccessLegs(
   customPoint: PlacePoint,
   hubs: PlacePoint[],
   direction: 'from' | 'to',
-  maxCandidates = 7
+  maxCandidates = 10
 ): Promise<JourneyLeg[]> {
   const ranked = hubs
     .map((hub) => ({
@@ -93,13 +100,17 @@ export async function buildCategoryAccessLegs(
     .sort((a, b) => a.straightKm - b.straightKm);
 
   const selected: PlacePoint[] = [];
-  const seenTypes = new Set<HubType>();
+  const typeCounts = new Map<HubType, number>();
 
   for (const item of ranked) {
     const maxRadius = CATEGORY_MAX_RADIUS_KM[item.hub.hubType] ?? 25;
     if (item.straightKm > maxRadius) continue;
-    if (seenTypes.has(item.hub.hubType)) continue;
-    seenTypes.add(item.hub.hubType);
+
+    const maxForType = CATEGORY_MAX_HUBS[item.hub.hubType] ?? 1;
+    const current = typeCounts.get(item.hub.hubType) ?? 0;
+    if (current >= maxForType) continue;
+
+    typeCounts.set(item.hub.hubType, current + 1);
     selected.push(item.hub);
     if (selected.length >= maxCandidates) break;
   }

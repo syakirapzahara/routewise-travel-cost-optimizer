@@ -32,12 +32,14 @@ export function RouteCard({ journey, selected, onSelect }: RouteCardProps) {
 
   const strategyStyle =
     journey.strategyTag === 'cheapest'
-      ? 'bg-[#e7f3f4] text-[#0d5259]'
+      ? 'bg-[#e6f3f4] text-[#0d5259]'
       : journey.strategyTag === 'fastest'
-        ? 'bg-[#efeffb] text-[#4e46a3]'
+        ? 'bg-[#eef0fb] text-[#47409c]'
         : journey.strategyTag === 'balanced'
-          ? 'bg-[#fdf0eb] text-[#c4512b]'
-          : 'bg-slate-100 text-slate-600';
+          ? 'bg-[#fdf0eb] text-[#bd4b26]'
+          : journey.strategyLabel === 'Minim Transit'
+            ? 'bg-[#e8f2fc] text-[#1f5795]'
+            : 'bg-slate-100 text-slate-600';
 
   const transferText =
     journey.transferCount === 0 ? 'Langsung' : `${journey.transferCount}× transit`;
@@ -54,10 +56,10 @@ export function RouteCard({ journey, selected, onSelect }: RouteCardProps) {
           onSelect();
         }
       }}
-      className={`relative overflow-hidden rounded-xl bg-white p-2.5 pl-3.5 cursor-pointer transition-all duration-150 ${
+      className={`relative overflow-hidden rounded-xl bg-white p-3 pl-3.5 cursor-pointer transition-all duration-150 ${
         selected
-          ? 'border-[1.5px] border-[#0d5259] shadow-[0_6px_18px_-6px_rgba(13,82,89,0.16)]'
-          : 'border border-slate-900/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-900/20 hover:shadow-[0_4px_12px_-4px_rgba(15,23,42,0.08)]'
+          ? 'border border-[#0d5259] ring-2 ring-[#0d5259]/12 shadow-[0_6px_18px_-8px_rgba(13,82,89,0.22)]'
+          : 'border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-slate-300 hover:shadow-[0_4px_12px_-6px_rgba(15,23,42,0.1)]'
       }`}
     >
       <span
@@ -65,18 +67,18 @@ export function RouteCard({ journey, selected, onSelect }: RouteCardProps) {
         style={{
           width: selected ? 3.5 : 2.5,
           backgroundColor: selected ? '#0d5259' : accent,
-          opacity: selected ? 1 : 0.45,
+          opacity: selected ? 1 : 0.4,
         }}
       />
 
       {/* Row 1: Strategy + Trade-off Delta + Quality Badge */}
-      <div className="flex items-center justify-between gap-1.5 mb-1.5">
-        <div className="flex items-center gap-1 min-w-0">
-          <span className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-bold shrink-0 ${strategyStyle}`}>
+      <div className="flex items-center justify-between gap-1.5 mb-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${strategyStyle}`}>
             {journey.strategyLabel}
           </span>
           {journey.tradeoffNote && (
-            <span className="text-[10px] font-medium text-slate-500 truncate">
+            <span className="text-[10.5px] font-medium text-slate-500 truncate">
               {journey.tradeoffNote}
             </span>
           )}
@@ -86,18 +88,18 @@ export function RouteCard({ journey, selected, onSelect }: RouteCardProps) {
 
       {/* Row 2: Price + Duration + Transfers */}
       <div className="flex items-baseline justify-between gap-2 mb-2">
-        <span className="text-[15.5px] font-bold tracking-[-0.025em] text-[#111922] tabular-nums">
+        <span className="text-[16px] font-bold tracking-[-0.025em] text-[#0f1722] tabular-nums">
           {formatRupiah(journey.totalFareRupiah)}
         </span>
-        <div className="flex items-center gap-1 text-[11px] text-slate-500 tabular-nums">
-          <strong className="font-semibold text-[#111922]">{formatDuration(journey.totalMinutes)}</strong>
-          <span>·</span>
+        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 tabular-nums">
+          <strong className="font-semibold text-[#1e293b]">{formatDuration(journey.totalMinutes)}</strong>
+          <span className="text-slate-300">·</span>
           <span>{transferText}</span>
         </div>
       </div>
 
       {/* Row 3: Proportional Duration Bar */}
-      <div className="flex h-[3.5px] rounded-full overflow-hidden gap-0.5 bg-slate-100 mb-2">
+      <div className="flex h-[4px] rounded-full overflow-hidden gap-0.5 bg-slate-100 mb-2.5">
         {journey.legs.map((leg, i) => {
           const style = MODE_STYLES[leg.mode];
           const flexPct = Math.max(8, Math.round((leg.minutes / totalInVeh) * 100));

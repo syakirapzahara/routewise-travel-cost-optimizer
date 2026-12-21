@@ -1,0 +1,10 @@
+{
+  "description": "Automatically tracks Indonesian users’ spending from payment notifications, separates transfers from expenses, and makes reviewing uncertain transactions quick and easy.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

@@ -169,10 +169,10 @@ export class RouteWiseApi {
     // Honest Offline Preview + Live OSRM Road Routing
     const extraConnections: JourneyLeg[] = [];
     if (origin.isCustom) {
-      extraConnections.push(...(await buildCategoryAccessLegs(origin, hubs, 'from', 7)));
+      extraConnections.push(...(await buildCategoryAccessLegs(origin, hubs, 'from', 10)));
     }
     if (destination.isCustom) {
-      extraConnections.push(...(await buildCategoryAccessLegs(destination, hubs, 'to', 7)));
+      extraConnections.push(...(await buildCategoryAccessLegs(destination, hubs, 'to', 10)));
     }
 
     const straightKm = haversineKm(

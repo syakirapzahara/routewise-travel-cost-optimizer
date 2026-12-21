@@ -91,11 +91,11 @@ export function ItineraryDetailView({
     .map((k) => `${counts[k]} ${k}`);
 
   return (
-    <div className="h-full flex flex-col bg-white min-h-0">
+    <div className="h-full flex flex-col bg-[#fbfcfd] min-h-0">
       {/* Clean Sticky Inspector Header */}
-      <div className="px-3 py-2.5 border-b border-slate-900/[0.07] flex items-center justify-between gap-2 shrink-0 bg-gradient-to-b from-white to-[#fafbfc]">
+      <div className="px-3.5 py-2.5 border-b border-slate-200/80 flex items-center justify-between gap-2 shrink-0 bg-white">
         <div className="min-w-0">
-          <h2 className="text-[12.5px] font-bold text-[#111922] leading-tight">
+          <h2 className="text-[12.5px] font-bold text-[#0f1722] leading-tight">
             Rincian Door-to-Door
           </h2>
           <p className="text-[10px] text-slate-400 mt-0.5 truncate">
@@ -118,20 +118,20 @@ export function ItineraryDetailView({
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3 min-h-0">
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 min-h-0">
         {/* Compact Summary + Cost Proportion Bar */}
-        <div className="rounded-xl bg-[#f5f7fa] border border-slate-900/[0.07] p-2.5">
+        <div className="rounded-xl bg-white border border-slate-200/80 p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="flex items-baseline justify-between gap-2">
             <div>
               <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">
                 Total Estimasi
               </span>
-              <span className="text-[17px] font-bold tracking-[-0.025em] text-[#111922] tabular-nums">
+              <span className="text-[17.5px] font-bold tracking-[-0.025em] text-[#0f1722] tabular-nums">
                 {formatRupiah(journey.totalFareRupiah)}
               </span>
             </div>
             <div className="text-right tabular-nums">
-              <span className="text-[12.5px] font-bold text-[#111922] block">
+              <span className="text-[13px] font-bold text-[#0f1722] block">
                 {formatDuration(journey.totalMinutes)}
               </span>
               <span className="text-[10px] text-slate-500">
@@ -143,8 +143,8 @@ export function ItineraryDetailView({
           </div>
 
           {costEntries.length > 0 && journey.totalFareRupiah > 0 && (
-            <div className="mt-2">
-              <div className="flex h-1 rounded-full overflow-hidden gap-0.5 bg-slate-200/80">
+            <div className="mt-2.5 pt-2 border-t border-slate-100">
+              <div className="flex h-1.5 rounded-full overflow-hidden gap-0.5 bg-slate-100">
                 {costEntries.map(([mode, fare]) => {
                   const style = MODE_STYLES[mode];
                   const pct = Math.max(6, Math.round((fare / journey.totalFareRupiah) * 100));
@@ -191,7 +191,7 @@ export function ItineraryDetailView({
                 onMouseLeave={() => onHoverLeg(-1)}
                 onClick={() => onFocusLeg(idx)}
                 className={`grid grid-cols-[20px_1fr] gap-2 px-1.5 py-1 -mx-1.5 rounded-lg cursor-pointer transition ${
-                  isHighlighted ? 'bg-[#eef5f6]' : 'hover:bg-slate-50'
+                  isHighlighted ? 'bg-[#e9f3f4]/80' : 'hover:bg-slate-100/60'
                 }`}
               >
                 {/* Vertical Track + Numbered Step */}
@@ -201,7 +201,7 @@ export function ItineraryDetailView({
                   ) : (
                     <span
                       title={`Titik transit #${idx} di peta`}
-                      className="w-4 h-4 rounded-full border-[1.5px] border-[#111922] bg-white text-[#111922] font-mono text-[9px] font-bold grid place-items-center mt-0.5 shrink-0"
+                      className="w-4 h-4 rounded-full border-[1.5px] border-[#0f1722] bg-white text-[#0f1722] font-mono text-[9px] font-bold grid place-items-center mt-0.5 shrink-0"
                     >
                       {idx}
                     </span>
@@ -216,11 +216,11 @@ export function ItineraryDetailView({
                   />
                 </div>
 
-                {/* Stop Header + Leg Card */}
+                {/* Stop Header + Crisp Mode-Accented Leg Card */}
                 <div className="pb-2.5 min-w-0">
                   <div className="flex items-start justify-between gap-1.5">
                     <div className="min-w-0">
-                      <div className="text-[11.5px] font-bold text-[#111922] leading-snug">
+                      <div className="text-[11.5px] font-bold text-[#0f1722] leading-snug">
                         {fromPlace?.name || leg.fromPlaceId}
                       </div>
                       {fromPlace?.address && (
@@ -235,8 +235,11 @@ export function ItineraryDetailView({
                   </div>
 
                   {/* Leg Detail Card */}
-                  <div className="mt-1.5 rounded-lg border border-slate-900/[0.07] bg-[#f7f9fb] p-2 flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-1.5 min-w-0">
+                  <div
+                    className="mt-1.5 rounded-lg border border-slate-200/85 bg-white p-2.5 pl-2.5 flex items-start justify-between gap-2 shadow-[0_1px_2px_rgba(15,23,42,0.025)]"
+                    style={{ borderLeftWidth: 3, borderLeftColor: style.color }}
+                  >
+                    <div className="flex items-start gap-2 min-w-0">
                       <span
                         className="w-5 h-5 rounded-md grid place-items-center shrink-0 mt-0.5"
                         style={{ backgroundColor: style.bg, color: style.color }}
@@ -244,7 +247,7 @@ export function ItineraryDetailView({
                         <ModeIcon mode={leg.mode} className="w-3 h-3" />
                       </span>
                       <div className="min-w-0">
-                        <div className="text-[11px] font-bold text-[#111922] leading-snug">
+                        <div className="text-[11px] font-bold text-[#0f1722] leading-snug">
                           {style.label} → {toPlace?.name || leg.toPlaceId}
                         </div>
                         <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">
@@ -260,7 +263,7 @@ export function ItineraryDetailView({
                     </div>
 
                     <div className="text-right shrink-0 space-y-1">
-                      <div className="text-[11.5px] font-bold text-[#111922] tabular-nums">
+                      <div className="text-[11.5px] font-bold text-[#0f1722] tabular-nums">
                         {formatRupiah(leg.fareRupiah)}
                       </div>
                       <QualityBadge quality={leg.fareQuality} compact />
