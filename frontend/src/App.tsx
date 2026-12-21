@@ -271,8 +271,8 @@ export function App() {
           </section>
         )}
 
-        {/* Right: Spacious Cartographic Map */}
-        <div className="hidden lg:block relative min-h-0 h-full">
+        {/* Right: Spacious Cartographic Map (isolated stacking context so Leaflet z-index never bleeds over modals/dropdowns) */}
+        <div className="hidden lg:block relative isolate z-0 min-h-0 h-full">
           {hasActiveSearch && !inspectorOpen && (
             <button
               type="button"

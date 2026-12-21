@@ -10,7 +10,7 @@ export function DataPolicyModal({ open, onClose }: DataPolicyModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[2000] bg-slate-950/45 backdrop-blur-[2px] flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
