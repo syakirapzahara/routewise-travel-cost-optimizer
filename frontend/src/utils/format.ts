@@ -13,10 +13,17 @@ export function formatShortRupiah(amount: number): string {
   return `Rp ${n}`;
 }
 
+export function formatFareRange(minAmount: number, maxAmount?: number | null): string {
+  const minVal = Math.round(minAmount || 0);
+  const maxVal = Math.round(maxAmount ?? minVal);
+  if (maxVal <= minVal) return formatRupiah(minVal);
+  return `${formatShortRupiah(minVal)} – ${formatShortRupiah(maxVal).replace(/^Rp\s*/, '')}`;
+}
+
 export function formatDuration(totalMinutes: number): string {
   const mins = Math.round(totalMinutes || 0);
-  if (mins < 60) return `${mins}m`;
+  if (mins < 60) return `${mins} mnt`;
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  return m === 0 ? `${h}j` : `${h}j ${m}m`;
+  return m === 0 ? `${h} jam` : `${h}j ${m}m`;
 }

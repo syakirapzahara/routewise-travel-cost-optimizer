@@ -2,7 +2,7 @@ import { BOARDING_BUFFER_MINUTES } from '../config/transitConfig';
 import { PREVIEW_CONNECTIONS } from '../data/previewNetwork';
 import type { DataQuality, JourneyLeg, JourneyOption, PlacePoint, TransportMode } from '../types/transit';
 import { formatDuration, formatShortRupiah } from '../utils/format';
-import { haversineKm } from './fareModels';
+import { assessLegFareRisk, haversineKm } from './fareModels';
 
 export function computeOverallQuality(legs: JourneyLeg[]): DataQuality {
   if (legs.some((l) => l.fareQuality === 'Unavailable')) return 'Unavailable';
@@ -243,7 +243,16 @@ export function findParetoPreviewRoutes(
 
   const uniqueMap = new Map<string, JourneyOption>();
   for (const lbl of pareto) {
-    const legs = consolidateContinuousLegs(lbl.legs, placesById);
+    const rawConsolidated = consolidateContinuousLegs(lbl.legs, placesById);
+    const legs = rawConsolidated.map((leg) => {
+      const risk = assessLegFareRisk(leg.mode, leg.fareRupiah, leg.fareQuality, leg.note);
+      return {
+        ...leg,
+        fareMaxRupiah: risk.maxFareRupiah,
+        fareRiskNote: risk.reason,
+      };
+    });
+    const totalMaxFareRupiah = legs.reduce((sum, l) => sum + (l.fareMaxRupiah ?? l.fareRupiah), 0);
     const sig = computeSignature(legs);
     if (!uniqueMap.has(sig)) {
       uniqueMap.set(sig, {
@@ -251,6 +260,7 @@ export function findParetoPreviewRoutes(
         fromPlaceId: fromId,
         toPlaceId: toId,
         totalFareRupiah: lbl.cost,
+        totalMaxFareRupiah,
         inVehicleMinutes: lbl.inVehicleMinutes,
         transferBufferMinutes: lbl.bufferMinutes,
         totalMinutes: lbl.totalMinutes,

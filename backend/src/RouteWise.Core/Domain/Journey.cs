@@ -26,8 +26,14 @@ public sealed class Journey
         TradeoffNote = tradeoffNote;
     }
 
-    /// <summary>Sum of priced legs' fares in IDR.</summary>
+    /// <summary>Sum of priced legs' base fares in IDR.</summary>
     public decimal TotalFareRupiah => Legs.Sum(l => l.FareRupiah ?? 0m);
+
+    /// <summary>Honest upper-bound estimate (surge, peak-hour, or commercial subclass) in IDR.</summary>
+    public decimal TotalMaxFareRupiah => Legs.Sum(l =>
+        l.FareRupiah is null
+            ? 0m
+            : Routing.FareModels.EstimateWorstCaseFareRupiah(l.Mode, l.FareRupiah.Value, l.FareQuality, l.Note));
 
     /// <summary>Sum of in-vehicle / walking time across all legs.</summary>
     public TimeSpan InVehicleDuration =>

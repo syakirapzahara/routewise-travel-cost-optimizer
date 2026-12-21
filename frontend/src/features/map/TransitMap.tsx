@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Maximize2, MapPin } from 'lucide-react';
+import { Layers, Maximize2 } from 'lucide-react';
 import { HUB_TYPE_LABELS, MODE_STYLES } from '../../config/transitConfig';
 import { haversineKm } from '../../engine/fareModels';
 import type { JourneyLeg, JourneyOption, PlacePoint, TransportMode } from '../../types/transit';
-import { formatDuration, formatRupiah } from '../../utils/format';
+import { formatDuration, formatFareRange } from '../../utils/format';
 
 interface TransitMapProps {
   hubs: PlacePoint[];
@@ -18,10 +18,11 @@ interface TransitMapProps {
   onSelectRoute: (idx: number) => void;
   onHoverLeg: (legIdx: number) => void;
   onMapPick: (target: 'from' | 'to', lat: number, lng: number) => void;
+  onQuickPickPlace: (role: 'from' | 'to', place: PlacePoint) => void;
   onCancelPick: () => void;
 }
 
-const LEGEND_MODES: TransportMode[] = ['Shuttle', 'Train', 'Whoosh', 'MRT', 'Bus', 'Ferry', 'Flight', 'Ojek'];
+const LEGEND_MODES: TransportMode[] = ['Shuttle', 'Train', 'Whoosh', 'MRT', 'KRL', 'Bus', 'Ferry', 'Flight', 'Ojek'];
 
 function buildCurvedArc(from: [number, number], to: [number, number], steps = 28): [number, number][] {
   const [lat1, lng1] = from;
@@ -67,6 +68,7 @@ export function TransitMap({
   onSelectRoute,
   onHoverLeg,
   onMapPick,
+  onQuickPickPlace,
   onCancelPick,
 }: TransitMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -75,17 +77,22 @@ export function TransitMap({
   const activeLayerRef = useRef<L.LayerGroup | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const legPolylinesRef = useRef<
-    Array<{ legIdx: number; casing: L.Polyline; stroke: L.Polyline; weight: number; coords: [number, number][] }>
+    { legIdx: number; casing: L.Polyline; stroke: L.Polyline; weight: number; coords: [number, number][] }[]
   >([]);
   const boundsRef = useRef<L.LatLngBounds | null>(null);
   const lastCorridorKeyRef = useRef<string>('');
-  const pickTargetRef = useRef<'from' | 'to' | null>(null);
+  const pickTargetRef = useRef(pickTarget);
+  const onMapPickRef = useRef(onMapPick);
+  const onQuickPickRef = useRef(onQuickPickPlace);
 
-  const [showAllHubs, setShowAllHubs] = useState(true);
+  const [showAllHubs, setShowAllHubs] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(7);
 
   pickTargetRef.current = pickTarget;
+  onMapPickRef.current = onMapPick;
+  onQuickPickRef.current = onQuickPickPlace;
 
+  // Initialize Leaflet map once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -93,25 +100,27 @@ export function TransitMap({
       center: [-7.25, 110.2],
       zoom: 7,
       zoomControl: false,
+      preferCanvas: true,
     });
 
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 18,
+      maxZoom: 19,
     }).addTo(map);
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     altLayerRef.current = L.layerGroup().addTo(map);
     activeLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
 
+    map.on('zoomend', () => setZoomLevel(map.getZoom()));
     map.on('click', (e: L.LeafletMouseEvent) => {
       if (pickTargetRef.current) {
-        onMapPick(pickTargetRef.current, e.latlng.lat, e.latlng.lng);
+        onMapPickRef.current(pickTargetRef.current, e.latlng.lat, e.latlng.lng);
       }
     });
 
-    map.on('zoomend', () => setZoomLevel(map.getZoom()));
     mapRef.current = map;
 
     const ro = new ResizeObserver(() => map.invalidateSize());
@@ -122,8 +131,9 @@ export function TransitMap({
       map.remove();
       mapRef.current = null;
     };
-  }, [onMapPick]);
+  }, []);
 
+  // Re-render route geometry & markers
   useEffect(() => {
     const map = mapRef.current;
     const altLayer = altLayerRef.current;
@@ -137,7 +147,7 @@ export function TransitMap({
     legPolylinesRef.current = [];
 
     const placesMap = new Map<string, PlacePoint>();
-    for (const h of hubs) placesMap.set(h.id, h);
+    hubs.forEach((h) => placesMap.set(h.id, h));
     if (origin) placesMap.set(origin.id, origin);
     if (destination) placesMap.set(destination.id, destination);
 
@@ -173,7 +183,7 @@ export function TransitMap({
         });
         line.on('click', () => onSelectRoute(idx));
         line.bindTooltip(
-          `<strong>${escapeHtml(journey.strategyLabel)}</strong> · ${formatRupiah(journey.totalFareRupiah)} (${formatDuration(journey.totalMinutes)})`,
+          `<strong>${escapeHtml(journey.strategyLabel)}</strong> · ${formatFareRange(journey.totalFareRupiah, journey.totalMaxFareRupiah)} (${formatDuration(journey.totalMinutes)})`,
           { sticky: true, direction: 'top' }
         );
         line.addTo(altLayer);
@@ -223,7 +233,7 @@ export function TransitMap({
         stroke.bindTooltip(
           `<div style="font-size:11.5px">
             <strong style="color:${style.color}">${escapeHtml(style.label)}</strong> · ${escapeHtml(shortPill(fromP?.name || leg.fromPlaceId))} → ${escapeHtml(shortPill(toP?.name || leg.toPlaceId))}<br/>
-            <span>${formatRupiah(leg.fareRupiah)} · ${formatDuration(leg.minutes)}</span>
+            <span>${formatFareRange(leg.fareRupiah, leg.fareMaxRupiah)} · ${formatDuration(leg.minutes)}</span>
           </div>`,
           { sticky: true, direction: 'top' }
         );
@@ -238,8 +248,7 @@ export function TransitMap({
       if (destination) boundsPts.push([destination.latitude, destination.longitude]);
     }
 
-    // Zoom-aware + proximity-aware marker labels: keep city/corridor zoom ultra-clean (numbered circles 1, 2, 3)
-    // and reveal intermediate stop pills only when zoomed in closely (>= 14).
+    // Zoom-aware + proximity-aware marker labels
     const showTransitLabels = zoomLevel >= 14;
     for (const place of placesMap.values()) {
       const isOrigin = place.id === origin?.id;
@@ -271,7 +280,7 @@ export function TransitMap({
           pillHtml = `<span class="rw-marker-pill">${escapeHtml(shortPill(place.name))}</span>`;
         }
       } else {
-        cls.push('is-dimmed');
+        cls.push('is-hub');
       }
 
       const icon = L.divIcon({
@@ -286,12 +295,12 @@ export function TransitMap({
         : isDest
           ? 'Titik Tujuan'
           : stepNum
-            ? `Transit #${stepNum} · ${HUB_TYPE_LABELS[place.hubType]}`
+            ? `Transit ${stepNum} · ${HUB_TYPE_LABELS[place.hubType]}`
             : HUB_TYPE_LABELS[place.hubType];
 
       const marker = L.marker([place.latitude, place.longitude], {
         icon,
-        zIndexOffset: isOrigin || isDest ? 900 : stepNum ? 650 : 100,
+        zIndexOffset: isOrigin || isDest ? 900 : stepNum ? 650 : 250,
       });
 
       marker.bindTooltip(`<strong>${escapeHtml(place.name)}</strong><br/>${escapeHtml(roleText)}`, {
@@ -299,13 +308,46 @@ export function TransitMap({
         offset: [0, -8],
       });
 
-      marker.bindPopup(
-        `<div style="min-width:180px">
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#0d5259">${escapeHtml(roleText)}</div>
-          <div style="font-weight:700;font-size:12.5px;margin:2px 0">${escapeHtml(place.name)}</div>
-          <div style="font-size:11px;color:#475569">${escapeHtml(place.address || place.city)}</div>
-        </div>`
-      );
+      // Interactive popup: lets users immediately set any station/terminal as Origin or Destination!
+      const popupContainer = document.createElement('div');
+      popupContainer.style.minWidth = '190px';
+      popupContainer.innerHTML = `
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#0b4f56">${escapeHtml(roleText)}</div>
+        <div style="font-weight:700;font-size:12.5px;color:#0f1722;margin:2px 0">${escapeHtml(place.name)}</div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:8px">${escapeHtml(place.address || place.city)}</div>
+      `;
+
+      if (!place.isCustom) {
+        const btnRow = document.createElement('div');
+        btnRow.style.display = 'flex';
+        btnRow.style.gap = '6px';
+
+        const fromBtn = document.createElement('button');
+        fromBtn.type = 'button';
+        fromBtn.textContent = 'Jadikan Asal';
+        fromBtn.style.cssText =
+          'flex:1;padding:4px 8px;border-radius:6px;border:1px solid #0b4f56;background:#0b4f56;color:#fff;font-size:10.5px;font-weight:600;cursor:pointer;';
+        fromBtn.onclick = () => {
+          onQuickPickRef.current('from', place);
+          marker.closePopup();
+        };
+
+        const toBtn = document.createElement('button');
+        toBtn.type = 'button';
+        toBtn.textContent = 'Jadikan Tujuan';
+        toBtn.style.cssText =
+          'flex:1;padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f1722;font-size:10.5px;font-weight:600;cursor:pointer;';
+        toBtn.onclick = () => {
+          onQuickPickRef.current('to', place);
+          marker.closePopup();
+        };
+
+        btnRow.appendChild(fromBtn);
+        btnRow.appendChild(toBtn);
+        popupContainer.appendChild(btnRow);
+      }
+
+      marker.bindPopup(popupContainer);
       marker.addTo(markerLayer);
     }
 
@@ -330,21 +372,25 @@ export function TransitMap({
         item.stroke.setStyle({ weight: item.weight, opacity: 0.96 });
         item.casing.setStyle({ weight: item.weight + 3, opacity: 0.94 });
       } else if (item.legIdx === highlightedLeg) {
-        item.stroke.setStyle({ weight: item.weight + 2.5, opacity: 1 });
-        item.casing.setStyle({ weight: item.weight + 6, opacity: 1 });
+        item.stroke.setStyle({ weight: item.weight + 2, opacity: 1 });
+        item.casing.setStyle({ weight: item.weight + 5, opacity: 1 });
         item.stroke.bringToFront();
       } else {
-        item.stroke.setStyle({ weight: item.weight, opacity: 0.28 });
-        item.casing.setStyle({ weight: item.weight + 2, opacity: 0.28 });
+        item.stroke.setStyle({ weight: Math.max(2, item.weight - 1), opacity: 0.25 });
+        item.casing.setStyle({ opacity: 0.2 });
       }
     }
   }, [highlightedLeg]);
 
   useEffect(() => {
     if (!focusedLegTrigger || !mapRef.current) return;
-    const item = legPolylinesRef.current.find((p) => p.legIdx === focusedLegTrigger.legIdx);
-    if (item) {
-      mapRef.current.fitBounds(L.latLngBounds(item.coords), { padding: [64, 64], maxZoom: 14, animate: true });
+    const item = legPolylinesRef.current.find((l) => l.legIdx === focusedLegTrigger.legIdx);
+    if (item && item.coords.length >= 2) {
+      mapRef.current.fitBounds(L.latLngBounds(item.coords), {
+        padding: [80, 80],
+        maxZoom: 14,
+        animate: true,
+      });
     }
   }, [focusedLegTrigger]);
 
@@ -356,27 +402,29 @@ export function TransitMap({
 
   return (
     <section
-      aria-label="Peta Rute Multimodal"
-      className={`relative w-full h-full bg-[#dfe7ee] ${pickTarget ? 'rw-picking-map' : ''}`}
+      aria-label="Peta rute interaktif"
+      className={`relative h-full w-full bg-[#e6edf2] overflow-hidden ${pickTarget ? 'rw-picking-map' : ''}`}
     >
-      <div ref={containerRef} className="w-full h-full z-0" />
+      <div ref={containerRef} className="h-full w-full" />
 
-      {/* Compact Top-Left Route HUD */}
+      {/* Floating Active Route HUD */}
       {origin && destination && (
-        <div className="absolute top-3 left-3 z-[500] max-w-[310px] rounded-xl bg-white/94 backdrop-blur-md border border-slate-900/[0.08] px-3.5 py-2.5 shadow-[0_8px_22px_-8px_rgba(15,23,42,0.14)]">
-          <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#0d5259]">
-            {activeJourney ? `${activeJourney.strategyLabel} · ${activeJourney.legs.length} segmen` : 'Rute'}
+        <div className="absolute top-3 left-3 z-[500] max-w-[320px] rounded-xl bg-white/95 backdrop-blur-md border border-slate-200/90 px-3.5 py-2.5 shadow-[0_8px_22px_-8px_rgba(15,23,42,0.14)]">
+          <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#0b4f56]">
+            {activeJourney ? `${activeJourney.strategyLabel} · ${activeJourney.legs.length} langkah` : 'Rute'}
           </div>
-          <div className="text-[13.5px] font-bold text-[#111922] tracking-[-0.015em] mt-0.5 leading-snug">
+          <div className="text-[13px] font-bold text-[#0f1722] tracking-[-0.015em] mt-0.5 leading-snug">
             {shortPill(origin.name)} → {shortPill(destination.name)}
           </div>
           <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] font-semibold text-slate-500 tabular-nums">
             {activeJourney && (
               <>
-                <span className="text-[#111922]">{formatRupiah(activeJourney.totalFareRupiah)}</span>
-                <span>·</span>
+                <span className="text-[#0f1722]">
+                  {formatFareRange(activeJourney.totalFareRupiah, activeJourney.totalMaxFareRupiah)}
+                </span>
+                <span className="text-slate-300">·</span>
                 <span>{formatDuration(activeJourney.totalMinutes)}</span>
-                <span>·</span>
+                <span className="text-slate-300">·</span>
               </>
             )}
             {approxKm !== null && <span>~{approxKm.toLocaleString('id-ID')} km</span>}
@@ -386,7 +434,7 @@ export function TransitMap({
 
       {/* Map Pick Mode Hint */}
       {pickTarget && (
-        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-[600] rounded-full bg-[#111922] text-white px-3.5 py-1.5 text-[11.5px] font-semibold shadow-lg flex items-center gap-2.5 whitespace-nowrap">
+        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-[600] rounded-full bg-[#0f1722] text-white px-3.5 py-1.5 text-[11.5px] font-semibold shadow-lg flex items-center gap-2.5 whitespace-nowrap">
           <span>
             Klik titik mana saja di peta untuk lokasi{' '}
             <strong>{pickTarget === 'from' ? 'ASAL' : 'TUJUAN'}</strong>
@@ -401,7 +449,7 @@ export function TransitMap({
         </div>
       )}
 
-      {/* Top-Right Compact Map Tools */}
+      {/* Top-Right Useful Map Tools */}
       <div className="absolute top-3 right-3 z-[500] flex flex-col gap-1.5">
         {origin && destination && (
           <button
@@ -416,7 +464,7 @@ export function TransitMap({
                 });
               }
             }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/95 hover:bg-white border border-slate-900/[0.08] text-[11px] font-semibold text-slate-700 shadow-sm cursor-pointer transition"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/95 hover:bg-white border border-slate-200/90 text-[11px] font-semibold text-slate-700 shadow-sm cursor-pointer transition"
           >
             <Maximize2 className="w-3 h-3" />
             <span>Fokus Rute</span>
@@ -426,19 +474,20 @@ export function TransitMap({
         <button
           type="button"
           onClick={() => setShowAllHubs((v) => !v)}
+          title="Tampilkan titik stasiun, terminal, pool shuttle, dan bandara di peta (klik titik untuk jadikan Asal/Tujuan)"
           className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold shadow-sm cursor-pointer transition ${
             showAllHubs
-              ? 'bg-[#e7f3f4] border-[#0d5259]/30 text-[#0d5259]'
-              : 'bg-white/95 hover:bg-white border-slate-900/[0.08] text-slate-700'
+              ? 'bg-[#e6f3f4] border-[#0b4f56]/35 text-[#0b4f56]'
+              : 'bg-white/95 hover:bg-white border-slate-200/90 text-slate-700'
           }`}
         >
-          <MapPin className="w-3 h-3" />
-          <span>Hub Jaringan</span>
+          <Layers className="w-3 h-3" />
+          <span>Stasiun &amp; Terminal</span>
         </button>
       </div>
 
-      {/* Bottom-Left Compact Legend (safe margin from right zoom controls) */}
-      <div className="hidden md:flex absolute bottom-3 left-3 right-14 z-[500] items-center flex-wrap gap-x-2.5 gap-y-1 w-fit max-w-[calc(100%-64px)] rounded-lg bg-white/94 backdrop-blur-md border border-slate-900/[0.08] px-2.5 py-1.5 shadow-sm">
+      {/* Bottom-Left Compact Legend */}
+      <div className="hidden md:flex absolute bottom-3 left-3 right-14 z-[500] items-center flex-wrap gap-x-2.5 gap-y-1 w-fit max-w-[calc(100%-64px)] rounded-lg bg-white/95 backdrop-blur-md border border-slate-200/90 px-2.5 py-1.5 shadow-sm">
         {LEGEND_MODES.map((m) => {
           const style = MODE_STYLES[m];
           return (

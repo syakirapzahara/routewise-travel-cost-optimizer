@@ -149,6 +149,14 @@
   color: #ffffff;
 }
 
+.rw-marker.is-hub .rw-marker-dot {
+  width: 9px;
+  height: 9px;
+  border-color: #0b4f56;
+  background: #ffffff;
+  opacity: 0.88;
+}
+
 .rw-marker.is-dimmed {
   opacity: 0.42;
 }

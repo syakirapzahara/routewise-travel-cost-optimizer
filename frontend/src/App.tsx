@@ -8,7 +8,7 @@ import { SearchPanel } from './features/planner/SearchPanel';
 import { ItineraryDetailView } from './features/routes/ItineraryDetailView';
 import { RouteListView, type RecentSearchItem } from './features/routes/RouteListView';
 import { reverseGeocode } from './services/geocodingService';
-import { RouteWiseApi, type ConnectionMode } from './services/routeWiseApi';
+import { RouteWiseApi } from './services/routeWiseApi';
 import type { JourneyOption, PlacePoint, SortCriterion, TransportMode } from './types/transit';
 
 const RECENT_STORAGE_KEY = 'routewise.recentSearches.v1';
@@ -27,8 +27,6 @@ export function App() {
   const apiRef = useRef(new RouteWiseApi());
   const searchSeqRef = useRef(0);
 
-  const [connectionMode, setConnectionMode] = useState<ConnectionMode>('checking');
-  const [apiError, setApiError] = useState<string | null>(null);
   const [hubs, setHubs] = useState<PlacePoint[]>([]);
 
   // Starts clean like a real production travel app (user searches or picks popular/recent)
@@ -74,19 +72,10 @@ export function App() {
     });
   }, [rawJourneys, sortBy]);
 
-  const loadHubs = useCallback(async () => {
-    setConnectionMode('checking');
-    const res = await apiRef.current.loadHubs();
-    setHubs(res.hubs);
-    setConnectionMode(res.mode);
-    setApiError(res.error ?? null);
+  useEffect(() => {
+    apiRef.current.loadHubs().then((res) => setHubs(res.hubs));
   }, []);
 
-  useEffect(() => {
-    loadHubs();
-  }, [loadHubs]);
-
-  // Save completed searches to localStorage recent history
   const recordRecentSearch = useCallback((fromPt: PlacePoint, toPt: PlacePoint) => {
     setRecentSearches((prev) => {
       const key = `${fromPt.name}|${toPt.name}`;
@@ -124,8 +113,6 @@ export function App() {
       );
       if (seq !== searchSeqRef.current) return;
       setRawJourneys(res.journeys);
-      setConnectionMode(res.mode);
-      setApiError(apiRef.current.lastError);
       setSelectedIndex(0);
       setHighlightedLeg(-1);
       setLoading(false);
@@ -173,6 +160,12 @@ export function App() {
     else setDestination(finalPt);
   }, []);
 
+  const handleQuickPickPlace = useCallback((role: 'from' | 'to', place: PlacePoint) => {
+    if (role === 'from') setOrigin(place);
+    else setDestination(place);
+    setInspectorOpen(true);
+  }, []);
+
   const handleToggleFilterGroup = useCallback((groupId: string) => {
     setEnabledGroups((prev) => {
       const next = new Set(prev);
@@ -192,20 +185,8 @@ export function App() {
   const activeJourney = sortedJourneys[safeSelectedIdx] ?? null;
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-[#eef1f5]">
+    <div className="h-screen flex flex-col overflow-hidden bg-[#f4f6f9]">
       <TopBar
-        connectionMode={connectionMode}
-        apiBaseUrl={apiRef.current.baseUrl}
-        apiError={apiError}
-        onReconnect={(url) => {
-          apiRef.current.forcePreview = false;
-          apiRef.current.setBaseUrl(url);
-          loadHubs();
-        }}
-        onUsePreview={() => {
-          apiRef.current.forcePreview = true;
-          loadHubs();
-        }}
         onOpenPolicy={() => setPolicyOpen(true)}
         onResetHome={() => {
           setOrigin(null);
@@ -215,16 +196,16 @@ export function App() {
         }}
       />
 
-      {/* Fluid 80%-zoom calibrated proportions: Column 1 | Column 2 | spacious Map (never clips!) */}
+      {/* Fluid calibrated proportions: Column 1 | Column 2 | spacious Map */}
       <main
         className={`flex-1 grid min-h-0 overflow-hidden ${
           showInspector
-            ? 'grid-cols-1 lg:grid-cols-[clamp(268px,23vw,304px)_clamp(284px,24.5vw,324px)_1fr]'
-            : 'grid-cols-1 lg:grid-cols-[clamp(290px,25vw,324px)_1fr]'
+            ? 'grid-cols-1 lg:grid-cols-[clamp(268px,23vw,302px)_clamp(296px,26vw,342px)_1fr]'
+            : 'grid-cols-1 lg:grid-cols-[clamp(292px,25vw,324px)_1fr]'
         }`}
       >
         {/* Column 1: Planner + Discovery / Pareto Route List */}
-        <aside className="flex flex-col bg-[#f5f7fa] border-r border-slate-200/80 min-h-0 min-w-0 overflow-hidden z-20">
+        <aside className="flex flex-col bg-[#f6f8fa] border-r border-slate-200/80 min-h-0 min-w-0 overflow-hidden z-20">
           <SearchPanel
             origin={origin}
             destination={destination}
@@ -270,11 +251,11 @@ export function App() {
           </div>
         </aside>
 
-        {/* Column 2: Simultaneous Door-to-Door Inspector (appears cleanly when a route is active) */}
+        {/* Column 2: Simultaneous Door-to-Door Step-by-Step Guide */}
         {showInspector && (
           <section
-            aria-label="Rincian Rute Terpilih"
-            className="hidden lg:block min-h-0 overflow-hidden border-r border-slate-900/[0.08] z-10 shadow-[6px_0_20px_-10px_rgba(15,23,42,0.09)]"
+            aria-label="Panduan Rute Terpilih"
+            className="hidden lg:block min-h-0 min-w-0 overflow-hidden border-r border-slate-200/80 z-10 shadow-[6px_0_20px_-10px_rgba(15,23,42,0.08)]"
           >
             <ItineraryDetailView
               journey={activeJourney}
@@ -296,10 +277,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setInspectorOpen(true)}
-              className="absolute top-[92px] left-3 z-[550] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/95 hover:bg-white border border-slate-900/10 text-[11px] font-semibold text-[#0d5259] shadow-md cursor-pointer transition"
+              className="absolute top-[92px] left-3 z-[550] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/95 hover:bg-white border border-slate-200 text-[11px] font-semibold text-[#0b4f56] shadow-md cursor-pointer transition"
             >
               <PanelLeftOpen className="w-3.5 h-3.5" />
-              <span>Buka Rincian</span>
+              <span>Buka Panduan</span>
             </button>
           )}
           <TransitMap
@@ -314,6 +295,7 @@ export function App() {
             onSelectRoute={(idx) => setSelectedIndex(idx)}
             onHoverLeg={setHighlightedLeg}
             onMapPick={handleMapPick}
+            onQuickPickPlace={handleQuickPickPlace}
             onCancelPick={() => setPickTarget(null)}
           />
         </div>

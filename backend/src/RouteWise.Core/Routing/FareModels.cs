@@ -58,4 +58,61 @@ public static class FareModels
 
     public static int EstimateWalkMinutes(double distanceKm) =>
         Math.Max(3, (int)Math.Round(distanceKm * 13.0));
+
+    /// <summary>
+    /// Computes an honest worst-case / peak-season upper bound (IDR) so users are never
+    /// misled by optimistic base fares during rain surges, peak hours, or high-demand train/flight tiers.
+    /// </summary>
+    public static decimal EstimateWorstCaseFareRupiah(
+        Domain.TransportMode mode,
+        decimal baseFareRupiah,
+        Domain.DataQuality quality,
+        string? note = null)
+    {
+        if (baseFareRupiah <= 0m) return 0m;
+
+        var n = (note ?? string.Empty).ToLowerInvariant();
+        if (mode is Domain.TransportMode.Walk
+            or Domain.TransportMode.TransJakarta
+            or Domain.TransportMode.MRT
+            or Domain.TransportMode.KRL
+            or Domain.TransportMode.LRT
+            or Domain.TransportMode.Ferry)
+        {
+            return baseFareRupiah;
+        }
+
+        if (mode == Domain.TransportMode.Train)
+        {
+            if (n.Contains("pso") || n.Contains("ka bandara") || n.Contains("commuter"))
+                return baseFareRupiah;
+
+            return RoundUp(baseFareRupiah * 1.40m, 5_000m);
+        }
+
+        if (mode == Domain.TransportMode.Whoosh)
+            return RoundUp(baseFareRupiah * 1.35m, 5_000m);
+
+        if (mode == Domain.TransportMode.Bus)
+        {
+            if (quality == Domain.DataQuality.Verified && baseFareRupiah <= 25_000m)
+                return baseFareRupiah;
+
+            return RoundUp(baseFareRupiah * 1.30m, 5_000m);
+        }
+
+        if (mode == Domain.TransportMode.Shuttle)
+            return RoundUp(baseFareRupiah * 1.25m, 5_000m);
+
+        if (mode == Domain.TransportMode.Ojek)
+            return RoundUp(baseFareRupiah * 1.55m, 1_000m);
+
+        if (mode == Domain.TransportMode.Flight)
+            return RoundUp(baseFareRupiah * 1.65m, 10_000m);
+
+        return baseFareRupiah;
+    }
+
+    private static decimal RoundUp(decimal value, decimal step) =>
+        Math.Ceiling(value / step) * step;
 }

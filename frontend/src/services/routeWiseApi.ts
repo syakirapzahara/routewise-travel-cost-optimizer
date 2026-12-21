@@ -1,11 +1,15 @@
-import { DEFAULT_API_BASE_URL } from '../config/transitConfig';
 import { PREVIEW_HUBS } from '../data/previewNetwork';
-import { estimateOjekFareRupiah, estimateWalkMinutes, haversineKm } from '../engine/fareModels';
+import {
+  assessLegFareRisk,
+  estimateOjekFareRupiah,
+  estimateWalkMinutes,
+  haversineKm,
+} from '../engine/fareModels';
 import { computeSignature, findParetoPreviewRoutes } from '../engine/paretoPlanner';
 import type { JourneyLeg, JourneyOption, PlacePoint, TransportMode } from '../types/transit';
 import { buildCategoryAccessLegs, getRoadMetrics } from './osrmService';
 
-const STORAGE_KEY = 'routewise.apiBaseUrl';
+const ENV_API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/+$/, '') || '';
 const TIMEOUT_MS = 2500;
 
 export type ConnectionMode = 'checking' | 'live' | 'preview';
@@ -53,25 +57,39 @@ function normalizePlace(p: any): PlacePoint {
 
 function normalizeJourney(j: any): JourneyOption {
   const rawLegs: any[] = j.legs ?? j.Legs ?? [];
-  const legs: JourneyLeg[] = rawLegs.map((l) => ({
-    fromPlaceId: l.fromPlaceId ?? l.FromPlaceId,
-    toPlaceId: l.toPlaceId ?? l.ToPlaceId,
-    mode: l.mode ?? l.Mode,
-    fareRupiah: Number(l.fareRupiah ?? l.FareRupiah ?? 0),
-    minutes: Number(l.minutes ?? l.Minutes ?? 0),
-    boardingBufferMinutes: Number(l.boardingBufferMinutes ?? l.BoardingBufferMinutes ?? 0),
-    fareQuality: l.fareQuality ?? l.FareQuality ?? 'Estimated',
-    note: l.note ?? l.Note ?? null,
-    geometry: l.geometry ?? l.Geometry ?? null,
-    viaPlaceIds: l.viaPlaceIds ?? l.ViaPlaceIds ?? [],
-  }));
+  const legs: JourneyLeg[] = rawLegs.map((l) => {
+    const mode = (l.mode ?? l.Mode) as TransportMode;
+    const fareRupiah = Number(l.fareRupiah ?? l.FareRupiah ?? 0);
+    const fareQuality = l.fareQuality ?? l.FareQuality ?? 'Estimated';
+    const note = l.note ?? l.Note ?? null;
+    const risk = assessLegFareRisk(mode, fareRupiah, fareQuality, note);
+    const apiMax = l.fareMaxRupiah ?? l.FareMaxRupiah;
+    return {
+      fromPlaceId: l.fromPlaceId ?? l.FromPlaceId,
+      toPlaceId: l.toPlaceId ?? l.ToPlaceId,
+      mode,
+      fareRupiah,
+      fareMaxRupiah: apiMax !== undefined && apiMax !== null ? Number(apiMax) : risk.maxFareRupiah,
+      fareRiskNote: risk.reason,
+      minutes: Number(l.minutes ?? l.Minutes ?? 0),
+      boardingBufferMinutes: Number(l.boardingBufferMinutes ?? l.BoardingBufferMinutes ?? 0),
+      fareQuality,
+      note,
+      geometry: l.geometry ?? l.Geometry ?? null,
+      viaPlaceIds: l.viaPlaceIds ?? l.ViaPlaceIds ?? [],
+    };
+  });
   const inVeh = Number(j.inVehicleMinutes ?? j.InVehicleMinutes ?? legs.reduce((s, l) => s + l.minutes, 0));
   const buf = Number(j.transferBufferMinutes ?? j.TransferBufferMinutes ?? 0);
+  const totalFareRupiah = Number(j.totalFareRupiah ?? j.TotalFareRupiah);
+  const computedMax = legs.reduce((s, l) => s + (l.fareMaxRupiah ?? l.fareRupiah), 0);
+  const apiTotalMax = j.totalMaxFareRupiah ?? j.TotalMaxFareRupiah;
   return {
     signature: computeSignature(legs),
     fromPlaceId: j.fromPlaceId ?? j.FromPlaceId,
     toPlaceId: j.toPlaceId ?? j.ToPlaceId,
-    totalFareRupiah: Number(j.totalFareRupiah ?? j.TotalFareRupiah),
+    totalFareRupiah,
+    totalMaxFareRupiah: apiTotalMax !== undefined && apiTotalMax !== null ? Number(apiTotalMax) : computedMax,
     inVehicleMinutes: inVeh,
     transferBufferMinutes: buf,
     totalMinutes: Number(j.totalMinutes ?? j.TotalMinutes ?? inVeh + buf),
@@ -86,24 +104,13 @@ function normalizeJourney(j: any): JourneyOption {
 }
 
 export class RouteWiseApi {
-  baseUrl: string;
-  mode: ConnectionMode = 'checking';
-  forcePreview = false;
-  lastError: string | null = null;
+  readonly baseUrl: string = ENV_API_BASE;
+  mode: ConnectionMode = ENV_API_BASE ? 'checking' : 'preview';
 
-  constructor() {
-    this.baseUrl = (localStorage.getItem(STORAGE_KEY) || DEFAULT_API_BASE_URL).replace(/\/+$/, '');
-  }
-
-  setBaseUrl(url: string) {
-    this.baseUrl = (url || DEFAULT_API_BASE_URL).trim().replace(/\/+$/, '');
-    localStorage.setItem(STORAGE_KEY, this.baseUrl);
-  }
-
-  async loadHubs(): Promise<{ hubs: PlacePoint[]; mode: ConnectionMode; error?: string }> {
-    if (this.forcePreview) {
+  async loadHubs(): Promise<{ hubs: PlacePoint[]; mode: ConnectionMode }> {
+    // Only call external ASP.NET Core backend when explicitly configured via VITE_API_BASE_URL
+    if (!this.baseUrl) {
       this.mode = 'preview';
-      this.lastError = null;
       return { hubs: PREVIEW_HUBS, mode: 'preview' };
     }
 
@@ -111,12 +118,10 @@ export class RouteWiseApi {
       const data = await fetchJson(`${this.baseUrl}/api/places`);
       if (!Array.isArray(data) || data.length === 0) throw new Error('Empty places');
       this.mode = 'live';
-      this.lastError = null;
       return { hubs: data.map(normalizePlace), mode: 'live' };
-    } catch (err: any) {
+    } catch {
       this.mode = 'preview';
-      this.lastError = err?.name === 'AbortError' ? 'API lokal tidak merespons' : err?.message || 'Offline';
-      return { hubs: PREVIEW_HUBS, mode: 'preview', error: this.lastError ?? undefined };
+      return { hubs: PREVIEW_HUBS, mode: 'preview' };
     }
   }
 
@@ -137,8 +142,7 @@ export class RouteWiseApi {
       };
     }
 
-    // Try ASP.NET Core v2 POST /api/journeys/plan when Live
-    if (this.mode === 'live' && !this.forcePreview) {
+    if (this.mode === 'live' && this.baseUrl) {
       try {
         const body = {
           origin: origin.isCustom
@@ -160,13 +164,12 @@ export class RouteWiseApi {
           mode: 'live',
           notice: null,
         };
-      } catch (err: any) {
+      } catch {
         this.mode = 'preview';
-        this.lastError = err?.message || 'API error';
       }
     }
 
-    // Honest Offline Preview + Live OSRM Road Routing
+    // Client-side Pareto Engine + Live OSRM Road Routing
     const extraConnections: JourneyLeg[] = [];
     if (origin.isCustom) {
       extraConnections.push(...(await buildCategoryAccessLegs(origin, hubs, 'from', 10)));
@@ -211,8 +214,8 @@ export class RouteWiseApi {
           boardingBufferMinutes: 0,
           fareQuality: 'Estimated',
           note: direct.viaOsrm
-            ? `Est. GoRide / GrabBike langsung · ${direct.distanceKm.toFixed(1)} km`
-            : `Est. GoRide / GrabBike langsung · ~${direct.distanceKm.toFixed(1)} km`,
+            ? `GoRide / GrabBike langsung · ${direct.distanceKm.toFixed(1)} km`
+            : `GoRide / GrabBike langsung · ~${direct.distanceKm.toFixed(1)} km`,
           geometry: direct.geometry,
         });
       }

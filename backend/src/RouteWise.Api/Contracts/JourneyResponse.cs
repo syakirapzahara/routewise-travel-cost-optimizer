@@ -7,6 +7,7 @@ public sealed record JourneyResponse(
     string FromPlaceId,
     string ToPlaceId,
     decimal TotalFareRupiah,
+    decimal TotalMaxFareRupiah,
     double InVehicleMinutes,
     double TransferBufferMinutes,
     double TotalMinutes,
@@ -22,6 +23,7 @@ public sealed record LegResponse(
     string ToPlaceId,
     string Mode,
     decimal? FareRupiah,
+    decimal? FareMaxRupiah,
     double Minutes,
     int BoardingBufferMinutes,
     string FareQuality,
@@ -42,6 +44,7 @@ public static class JourneyMapper
             from,
             to,
             journey.TotalFareRupiah,
+            journey.TotalMaxFareRupiah,
             journey.InVehicleDuration.TotalMinutes,
             journey.TransferBufferDuration.TotalMinutes,
             journey.TotalDuration.TotalMinutes,
@@ -56,6 +59,9 @@ public static class JourneyMapper
                     l.ToPlaceId,
                     l.Mode.ToString(),
                     l.FareRupiah,
+                    l.FareRupiah is null
+                        ? null
+                        : Core.Routing.FareModels.EstimateWorstCaseFareRupiah(l.Mode, l.FareRupiah.Value, l.FareQuality, l.Note),
                     l.Duration.TotalMinutes,
                     l.BoardingBufferMinutes,
                     l.FareQuality.ToString(),

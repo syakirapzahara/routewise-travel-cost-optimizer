@@ -47,6 +47,8 @@ export interface JourneyLeg {
   toPlaceId: string;
   mode: TransportMode;
   fareRupiah: number;
+  fareMaxRupiah?: number;
+  fareRiskNote?: string;
   minutes: number;
   boardingBufferMinutes: number;
   fareQuality: DataQuality;
@@ -63,6 +65,7 @@ export interface JourneyOption {
   fromPlaceId: string;
   toPlaceId: string;
   totalFareRupiah: number;
+  totalMaxFareRupiah: number;
   inVehicleMinutes: number;
   transferBufferMinutes: number;
   totalMinutes: number;
