@@ -14,9 +14,11 @@ const TIMEOUT_MS = 3800;
 
 const searchCache = new Map<string, PlacePoint[]>();
 
-async function fetchJson(url: string, timeoutMs: number): Promise<unknown> {
+async function fetchJson(url: string, timeoutMs: number, externalSignal?: AbortSignal): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
+  externalSignal?.addEventListener('abort', onAbort, { once: true });
   try {
     const res = await fetch(url, {
       headers: { Accept: 'application/json', 'Accept-Language': 'id,en' },
@@ -26,6 +28,7 @@ async function fetchJson(url: string, timeoutMs: number): Promise<unknown> {
     return await res.json();
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -50,10 +53,10 @@ function formatNominatimBadge(item: NominatimItem): string {
   return 'Lokasi Spesifik';
 }
 
-async function queryNominatim(query: string): Promise<PlacePoint[]> {
+async function queryNominatim(query: string, signal?: AbortSignal): Promise<PlacePoint[]> {
   const url =
     `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&addressdetails=1&limit=7&q=${encodeURIComponent(query)}`;
-  const raw = (await fetchJson(url, TIMEOUT_MS)) as NominatimItem[];
+  const raw = (await fetchJson(url, TIMEOUT_MS, signal)) as NominatimItem[];
   if (!Array.isArray(raw)) return [];
 
   return raw
@@ -99,9 +102,9 @@ interface PhotonFeature {
   properties?: Record<string, string>;
 }
 
-async function queryPhoton(query: string): Promise<PlacePoint[]> {
+async function queryPhoton(query: string, signal?: AbortSignal): Promise<PlacePoint[]> {
   const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=7&bbox=${INDONESIA_BBOX}`;
-  const data = (await fetchJson(url, TIMEOUT_MS)) as { features?: PhotonFeature[] };
+  const data = (await fetchJson(url, TIMEOUT_MS, signal)) as { features?: PhotonFeature[] };
   const features = Array.isArray(data?.features) ? data.features : [];
 
   return features
@@ -136,7 +139,8 @@ async function queryPhoton(query: string): Promise<PlacePoint[]> {
  */
 export async function searchSpecificPlaces(
   query: string,
-  knownHubs: PlacePoint[]
+  knownHubs: PlacePoint[],
+  signal?: AbortSignal
 ): Promise<{ results: PlacePoint[]; searchedLive: boolean }> {
   const trimmed = query.trim();
   const qLower = trimmed.toLowerCase();
@@ -166,8 +170,8 @@ export async function searchSpecificPlaces(
   }
 
   const [nomRes, phoRes] = await Promise.allSettled([
-    queryNominatim(trimmed),
-    queryPhoton(trimmed),
+    queryNominatim(trimmed, signal),
+    queryPhoton(trimmed, signal),
   ]);
 
   const combinedLive: PlacePoint[] = [];

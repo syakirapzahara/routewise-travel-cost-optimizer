@@ -28,8 +28,6 @@ export function App() {
   const searchSeqRef = useRef(0);
 
   const [hubs, setHubs] = useState<PlacePoint[]>([]);
-
-  // Starts clean like a real production travel app (user searches or picks popular/recent)
   const [origin, setOrigin] = useState<PlacePoint | null>(null);
   const [destination, setDestination] = useState<PlacePoint | null>(null);
   const [recentSearches, setRecentSearches] = useState<RecentSearchItem[]>(loadRecentSearches);
@@ -93,6 +91,7 @@ export function App() {
     });
   }, []);
 
+  // Two-phase instant planning with AbortController for clean background OSRM street refinement
   useEffect(() => {
     if (!origin || !destination || hubs.length === 0) {
       setRawJourneys([]);
@@ -101,6 +100,7 @@ export function App() {
     }
 
     const seq = ++searchSeqRef.current;
+    const abortCtrl = new AbortController();
     setLoading(true);
 
     (async () => {
@@ -109,9 +109,14 @@ export function App() {
         destination,
         allowedModes,
         hubs,
-        placesById
+        placesById,
+        (refined) => {
+          if (seq !== searchSeqRef.current || abortCtrl.signal.aborted) return;
+          setRawJourneys(refined);
+        },
+        abortCtrl.signal
       );
-      if (seq !== searchSeqRef.current) return;
+      if (seq !== searchSeqRef.current || abortCtrl.signal.aborted) return;
       setRawJourneys(res.journeys);
       setSelectedIndex(0);
       setHighlightedLeg(-1);
@@ -120,6 +125,10 @@ export function App() {
         recordRecentSearch(origin, destination);
       }
     })();
+
+    return () => {
+      abortCtrl.abort();
+    };
   }, [origin, destination, allowedModes, hubs, placesById, recordRecentSearch]);
 
   const handleSwap = useCallback(() => {
@@ -179,6 +188,44 @@ export function App() {
     });
   }, []);
 
+  const handleOpenPolicy = useCallback(() => setPolicyOpen(true), []);
+  const handleClosePolicy = useCallback(() => setPolicyOpen(false), []);
+  const handleResetHome = useCallback(() => {
+    setOrigin(null);
+    setDestination(null);
+    setRawJourneys([]);
+    setHighlightedLeg(-1);
+  }, []);
+  const handleToggleMapPick = useCallback((t: 'from' | 'to') => {
+    setPickTarget((prev) => (prev === t ? null : t));
+  }, []);
+  const handleCancelPick = useCallback(() => setPickTarget(null), []);
+  const handleChangeSort = useCallback((s: SortCriterion) => {
+    setSortBy(s);
+    setSelectedIndex(0);
+  }, []);
+  const handleSelectRoute = useCallback((idx: number) => {
+    setSelectedIndex(idx);
+    setHighlightedLeg(-1);
+    setInspectorOpen(true);
+  }, []);
+  const handleSelectMapRoute = useCallback((idx: number) => {
+    setSelectedIndex(idx);
+  }, []);
+  const handleRunCorridor = useCallback((fromPt: PlacePoint, toPt: PlacePoint) => {
+    setOrigin(fromPt);
+    setDestination(toPt);
+    setInspectorOpen(true);
+  }, []);
+  const handleClearRecent = useCallback(() => {
+    setRecentSearches([]);
+    localStorage.removeItem(RECENT_STORAGE_KEY);
+  }, []);
+  const handleCollapseInspector = useCallback(() => setInspectorOpen(false), []);
+  const handleFocusLeg = useCallback((legIdx: number) => {
+    setFocusedLegTrigger((prev) => ({ legIdx, nonce: (prev?.nonce ?? 0) + 1 }));
+  }, []);
+
   const hasActiveSearch = Boolean(origin && destination);
   const showInspector = hasActiveSearch && inspectorOpen;
   const safeSelectedIdx = Math.min(selectedIndex, Math.max(0, sortedJourneys.length - 1));
@@ -186,17 +233,8 @@ export function App() {
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[#f4f6f9]">
-      <TopBar
-        onOpenPolicy={() => setPolicyOpen(true)}
-        onResetHome={() => {
-          setOrigin(null);
-          setDestination(null);
-          setRawJourneys([]);
-          setHighlightedLeg(-1);
-        }}
-      />
+      <TopBar onOpenPolicy={handleOpenPolicy} onResetHome={handleResetHome} />
 
-      {/* Fluid calibrated proportions: Column 1 | Column 2 | spacious Map */}
       <main
         className={`flex-1 grid min-h-0 overflow-hidden ${
           showInspector
@@ -213,10 +251,10 @@ export function App() {
             pickTarget={pickTarget}
             enabledGroups={enabledGroups}
             loading={loading}
-            onSelectOrigin={(pt) => setOrigin(pt)}
-            onSelectDestination={(pt) => setDestination(pt)}
+            onSelectOrigin={setOrigin}
+            onSelectDestination={setDestination}
             onSwap={handleSwap}
-            onToggleMapPick={(t) => setPickTarget((prev) => (prev === t ? null : t))}
+            onToggleMapPick={handleToggleMapPick}
             onToggleFilterGroup={handleToggleFilterGroup}
           />
 
@@ -229,24 +267,10 @@ export function App() {
               sortBy={sortBy}
               loading={loading}
               recentSearches={recentSearches}
-              onChangeSort={(s) => {
-                setSortBy(s);
-                setSelectedIndex(0);
-              }}
-              onSelectRoute={(idx) => {
-                setSelectedIndex(idx);
-                setHighlightedLeg(-1);
-                if (!inspectorOpen) setInspectorOpen(true);
-              }}
-              onRunCorridor={(fromPt, toPt) => {
-                setOrigin(fromPt);
-                setDestination(toPt);
-                setInspectorOpen(true);
-              }}
-              onClearRecent={() => {
-                setRecentSearches([]);
-                localStorage.removeItem(RECENT_STORAGE_KEY);
-              }}
+              onChangeSort={handleChangeSort}
+              onSelectRoute={handleSelectRoute}
+              onRunCorridor={handleRunCorridor}
+              onClearRecent={handleClearRecent}
             />
           </div>
         </aside>
@@ -262,11 +286,9 @@ export function App() {
               placesById={placesById}
               highlightedLeg={highlightedLeg}
               loading={loading}
-              onCollapse={() => setInspectorOpen(false)}
+              onCollapse={handleCollapseInspector}
               onHoverLeg={setHighlightedLeg}
-              onFocusLeg={(legIdx) =>
-                setFocusedLegTrigger((prev) => ({ legIdx, nonce: (prev?.nonce ?? 0) + 1 }))
-              }
+              onFocusLeg={handleFocusLeg}
             />
           </section>
         )}
@@ -292,16 +314,16 @@ export function App() {
             highlightedLeg={highlightedLeg}
             focusedLegTrigger={focusedLegTrigger}
             pickTarget={pickTarget}
-            onSelectRoute={(idx) => setSelectedIndex(idx)}
+            onSelectRoute={handleSelectMapRoute}
             onHoverLeg={setHighlightedLeg}
             onMapPick={handleMapPick}
             onQuickPickPlace={handleQuickPickPlace}
-            onCancelPick={() => setPickTarget(null)}
+            onCancelPick={handleCancelPick}
           />
         </div>
       </main>
 
-      <DataPolicyModal open={policyOpen} onClose={() => setPolicyOpen(false)} />
+      <DataPolicyModal open={policyOpen} onClose={handleClosePolicy} />
     </div>
   );
 }

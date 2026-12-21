@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Layers, Maximize2 } from 'lucide-react';
 import { HUB_TYPE_LABELS, MODE_STYLES } from '../../config/transitConfig';
@@ -56,7 +56,7 @@ function shortPill(name: string): string {
   return base.length > 20 ? `${base.slice(0, 18)}…` : base;
 }
 
-export function TransitMap({
+export const TransitMap = memo(function TransitMap({
   hubs,
   origin,
   destination,
@@ -73,6 +73,7 @@ export function TransitMap({
 }: TransitMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const canvasRendererRef = useRef<L.Canvas | null>(null);
   const altLayerRef = useRef<L.LayerGroup | null>(null);
   const activeLayerRef = useRef<L.LayerGroup | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
@@ -82,30 +83,41 @@ export function TransitMap({
   const boundsRef = useRef<L.LatLngBounds | null>(null);
   const lastCorridorKeyRef = useRef<string>('');
   const pickTargetRef = useRef(pickTarget);
+  const onSelectRouteRef = useRef(onSelectRoute);
+  const onHoverLegRef = useRef(onHoverLeg);
   const onMapPickRef = useRef(onMapPick);
   const onQuickPickRef = useRef(onQuickPickPlace);
 
   const [showAllHubs, setShowAllHubs] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState(7);
+  const [showTransitLabels, setShowTransitLabels] = useState(false);
 
   pickTargetRef.current = pickTarget;
+  onSelectRouteRef.current = onSelectRoute;
+  onHoverLegRef.current = onHoverLeg;
   onMapPickRef.current = onMapPick;
   onQuickPickRef.current = onQuickPickPlace;
 
-  // Initialize Leaflet map once
+  // Initialize Leaflet map once with dedicated Canvas renderer + rAF-debounced resize
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+
+    const canvasRenderer = L.canvas({ padding: 0.5 });
+    canvasRendererRef.current = canvasRenderer;
 
     const map = L.map(containerRef.current, {
       center: [-7.25, 110.2],
       zoom: 7,
       zoomControl: false,
       preferCanvas: true,
+      renderer: canvasRenderer,
+      fadeAnimation: false,
     });
 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
+      keepBuffer: 3,
+      updateWhenIdle: false,
     }).addTo(map);
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -114,7 +126,11 @@ export function TransitMap({
     activeLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
 
-    map.on('zoomend', () => setZoomLevel(map.getZoom()));
+    // Only trigger React state update when crossing the zoom >= 14 label threshold!
+    map.on('zoomend', () => {
+      const shouldShow = map.getZoom() >= 14;
+      setShowTransitLabels((prev) => (prev === shouldShow ? prev : shouldShow));
+    });
     map.on('click', (e: L.LeafletMouseEvent) => {
       if (pickTargetRef.current) {
         onMapPickRef.current(pickTargetRef.current, e.latlng.lat, e.latlng.lng);
@@ -123,13 +139,19 @@ export function TransitMap({
 
     mapRef.current = map;
 
-    const ro = new ResizeObserver(() => map.invalidateSize());
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => map.invalidateSize({ animate: false }));
+    });
     ro.observe(containerRef.current);
 
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       ro.disconnect();
       map.remove();
       mapRef.current = null;
+      canvasRendererRef.current = null;
     };
   }, []);
 
@@ -176,12 +198,13 @@ export function TransitMap({
         const coords = getCoords(leg);
         if (!coords) return;
         const line = L.polyline(coords, {
+          renderer: canvasRendererRef.current ?? undefined,
           color: '#64748b',
           weight: 2.2,
           opacity: 0.25,
           dashArray: '5, 5',
         });
-        line.on('click', () => onSelectRoute(idx));
+        line.on('click', () => onSelectRouteRef.current(idx));
         line.bindTooltip(
           `<strong>${escapeHtml(journey.strategyLabel)}</strong> · ${formatFareRange(journey.totalFareRupiah, journey.totalMaxFareRupiah)} (${formatDuration(journey.totalMinutes)})`,
           { sticky: true, direction: 'top' }
@@ -215,6 +238,7 @@ export function TransitMap({
         const toP = placesMap.get(leg.toPlaceId);
 
         const casing = L.polyline(coords, {
+          renderer: canvasRendererRef.current ?? undefined,
           color: '#ffffff',
           weight: style.weight + 3,
           opacity: 0.94,
@@ -222,6 +246,7 @@ export function TransitMap({
         }).addTo(activeLayer);
 
         const stroke = L.polyline(coords, {
+          renderer: canvasRendererRef.current ?? undefined,
           color: style.color,
           weight: style.weight,
           opacity: 0.96,
@@ -238,8 +263,8 @@ export function TransitMap({
           { sticky: true, direction: 'top' }
         );
 
-        stroke.on('mouseover', () => onHoverLeg(legIdx));
-        stroke.on('mouseout', () => onHoverLeg(-1));
+        stroke.on('mouseover', () => onHoverLegRef.current(legIdx));
+        stroke.on('mouseout', () => onHoverLegRef.current(-1));
 
         legPolylinesRef.current.push({ legIdx, casing, stroke, weight: style.weight, coords });
       });
@@ -248,8 +273,7 @@ export function TransitMap({
       if (destination) boundsPts.push([destination.latitude, destination.longitude]);
     }
 
-    // Zoom-aware + proximity-aware marker labels
-    const showTransitLabels = zoomLevel >= 14;
+    // Zoom-aware + proximity-aware marker labels (showTransitLabels flips only at zoom >= 14)
     for (const place of placesMap.values()) {
       const isOrigin = place.id === origin?.id;
       const isDest = place.id === destination?.id;
@@ -364,7 +388,7 @@ export function TransitMap({
         });
       }
     }
-  }, [hubs, origin, destination, journeys, selectedIndex, showAllHubs, zoomLevel, onSelectRoute, onHoverLeg]);
+  }, [hubs, origin, destination, journeys, selectedIndex, showAllHubs, showTransitLabels]);
 
   useEffect(() => {
     for (const item of legPolylinesRef.current) {
@@ -407,9 +431,9 @@ export function TransitMap({
     >
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* Floating Active Route HUD */}
+      {/* Floating Active Route HUD (solid crisp surface — zero backdrop-blur GPU jank on map pan) */}
       {origin && destination && (
-        <div className="absolute top-3 left-3 z-[500] max-w-[320px] rounded-xl bg-white/95 backdrop-blur-md border border-slate-200/90 px-3.5 py-2.5 shadow-[0_8px_22px_-8px_rgba(15,23,42,0.14)]">
+        <div className="absolute top-3 left-3 z-[500] max-w-[320px] rounded-xl bg-white/96 border border-slate-200/90 px-3.5 py-2.5 shadow-[0_8px_22px_-8px_rgba(15,23,42,0.14)]">
           <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#0b4f56]">
             {activeJourney ? `${activeJourney.strategyLabel} · ${activeJourney.legs.length} langkah` : 'Rute'}
           </div>
@@ -487,7 +511,7 @@ export function TransitMap({
       </div>
 
       {/* Bottom-Left Compact Legend */}
-      <div className="hidden md:flex absolute bottom-3 left-3 right-14 z-[500] items-center flex-wrap gap-x-2.5 gap-y-1 w-fit max-w-[calc(100%-64px)] rounded-lg bg-white/95 backdrop-blur-md border border-slate-200/90 px-2.5 py-1.5 shadow-sm">
+      <div className="hidden md:flex absolute bottom-3 left-3 right-14 z-[500] items-center flex-wrap gap-x-2.5 gap-y-1 w-fit max-w-[calc(100%-64px)] rounded-lg bg-white/96 border border-slate-200/90 px-2.5 py-1.5 shadow-sm">
         {LEGEND_MODES.map((m) => {
           const style = MODE_STYLES[m];
           return (
@@ -507,4 +531,4 @@ export function TransitMap({
       </div>
     </section>
   );
-}
+});

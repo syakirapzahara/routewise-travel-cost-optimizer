@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft } from 'lucide-react';
 import { ModeIcon } from '../../components/ModeIcon';
 import { HUB_TYPE_LABELS, MODE_STYLES } from '../../config/transitConfig';
@@ -65,7 +66,7 @@ function getBufferInstruction(leg: JourneyLeg): string | null {
   return `+${leg.boardingBufferMinutes} mnt waktu tunggu`;
 }
 
-export function ItineraryDetailView({
+export const ItineraryDetailView = memo(function ItineraryDetailView({
   journey,
   placesById,
   highlightedLeg,
@@ -432,4 +433,4 @@ export function ItineraryDetailView({
       </div>
     </div>
   );
-}
+});

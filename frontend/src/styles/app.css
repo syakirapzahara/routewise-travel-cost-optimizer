@@ -42,9 +42,9 @@
   display: none;
 }
 
-/* Crisp, airy cool-neutral OpenStreetMap basemap */
+/* Crisp, lightweight cool-neutral OpenStreetMap basemap (single-pass filter for 60fps pan/zoom) */
 .leaflet-tile-pane {
-  filter: saturate(54%) brightness(102%) contrast(95%);
+  filter: saturate(0.62);
 }
 
 .leaflet-control-zoom {

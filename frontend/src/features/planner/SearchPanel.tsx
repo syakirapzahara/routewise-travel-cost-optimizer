@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ArrowUpDown, SlidersHorizontal } from 'lucide-react';
 import { FILTER_GROUPS } from '../../config/transitConfig';
 import type { PlacePoint } from '../../types/transit';
@@ -18,7 +18,7 @@ interface SearchPanelProps {
   onToggleFilterGroup: (groupId: string) => void;
 }
 
-export function SearchPanel({
+export const SearchPanel = memo(function SearchPanel({
   origin,
   destination,
   hubs,
@@ -133,4 +133,4 @@ export function SearchPanel({
       )}
     </div>
   );
-}
+});

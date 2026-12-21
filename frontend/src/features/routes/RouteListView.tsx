@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ArrowRight, Clock, Compass, Route, Trash2 } from 'lucide-react';
 import { POPULAR_ROUTES, type PopularCorridor } from '../../config/transitConfig';
 import type { JourneyOption, PlacePoint, SortCriterion } from '../../types/transit';
@@ -30,7 +31,7 @@ const SORT_TABS: { id: SortCriterion; label: string }[] = [
   { id: 'transfers', label: 'Minim Transit' },
 ];
 
-export function RouteListView({
+export const RouteListView = memo(function RouteListView({
   origin,
   destination,
   journeys,
@@ -198,4 +199,4 @@ export function RouteListView({
       )}
     </div>
   );
-}
+});

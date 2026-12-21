@@ -57,17 +57,21 @@ export function LocationSearchInput({
     }
 
     const seq = ++reqSeq.current;
+    const abortCtrl = new AbortController();
     setLoading(true);
 
     const timer = setTimeout(async () => {
-      const { results: found } = await searchSpecificPlaces(trimmed, hubs);
-      if (seq !== reqSeq.current) return;
+      const { results: found } = await searchSpecificPlaces(trimmed, hubs, abortCtrl.signal);
+      if (seq !== reqSeq.current || abortCtrl.signal.aborted) return;
       setResults(found);
       setActiveIdx(found.length > 0 ? 0 : -1);
       setLoading(false);
-    }, 300);
+    }, 260);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      abortCtrl.abort();
+    };
   }, [text, open, hubs]);
 
   function commitSelection(picked: PlacePoint) {

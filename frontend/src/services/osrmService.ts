@@ -1,12 +1,14 @@
 import {
+  assessLegFareRisk,
   calibrateUrbanOjekMinutes,
   estimateOjekFareRupiah,
   estimateWalkMinutes,
   haversineKm,
 } from '../engine/fareModels';
-import type { HubType, JourneyLeg, PlacePoint } from '../types/transit';
+import { attachParetoMetadata } from '../engine/paretoPlanner';
+import type { HubType, JourneyLeg, JourneyOption, PlacePoint } from '../types/transit';
 
-const OSRM_TIMEOUT_MS = 2300;
+const OSRM_TIMEOUT_MS = 2200;
 
 export interface RoadMetrics {
   distanceKm: number;
@@ -37,23 +39,48 @@ const CATEGORY_MAX_HUBS: Partial<Record<HubType, number>> = {
   KrlStation: 2,
 };
 
-export async function getRoadMetrics(
+function cacheKey(fromLat: number, fromLon: number, toLat: number, toLon: number): string {
+  return `${fromLat.toFixed(3)},${fromLon.toFixed(3)}->${toLat.toFixed(3)},${toLon.toFixed(3)}`;
+}
+
+export function getFastRoadEstimate(
   fromLat: number,
   fromLon: number,
   toLat: number,
   toLon: number
-): Promise<RoadMetrics> {
-  const key = `${fromLat.toFixed(3)},${fromLon.toFixed(3)}->${toLat.toFixed(3)},${toLon.toFixed(3)}`;
+): RoadMetrics {
+  const key = cacheKey(fromLat, fromLon, toLat, toLon);
   const cached = roadCache.get(key);
   if (cached) return cached;
 
   const straightKm = haversineKm(fromLat, fromLon, toLat, toLon);
+  const estKm = Math.max(0.15, straightKm * 1.32);
+  return {
+    distanceKm: estKm,
+    durationMinutes: calibrateUrbanOjekMinutes(estKm, null),
+    geometry: null,
+    viaOsrm: false,
+  };
+}
+
+export async function getRoadMetrics(
+  fromLat: number,
+  fromLon: number,
+  toLat: number,
+  toLon: number,
+  signal?: AbortSignal
+): Promise<RoadMetrics> {
+  const key = cacheKey(fromLat, fromLon, toLat, toLon);
+  const cached = roadCache.get(key);
+  if (cached) return cached;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OSRM_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  signal?.addEventListener('abort', onAbort, { once: true });
+
   try {
-    const url =
-      `https://router.project-osrm.org/route/v1/driving/${fromLon.toFixed(5)},${fromLat.toFixed(5)};${toLon.toFixed(5)},${toLat.toFixed(5)}?overview=simplified&geometries=geojson`;
+    const url = `https://router.project-osrm.org/route/v1/driving/${fromLon.toFixed(5)},${fromLat.toFixed(5)};${toLon.toFixed(5)},${toLat.toFixed(5)}?overview=simplified&geometries=geojson`;
     const res = await fetch(url, { signal: controller.signal });
     if (res.ok) {
       const data = await res.json();
@@ -73,25 +100,27 @@ export async function getRoadMetrics(
     // Haversine fallback below
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
   }
 
-  const fallbackKm = Math.max(0.15, straightKm * 1.35);
-  const fallback: RoadMetrics = {
-    distanceKm: fallbackKm,
-    durationMinutes: calibrateUrbanOjekMinutes(fallbackKm, null),
-    geometry: null,
-    viaOsrm: false,
-  };
-  roadCache.set(key, fallback);
+  const fallback = getFastRoadEstimate(fromLat, fromLon, toLat, toLon);
+  if (!signal?.aborted) {
+    roadCache.set(key, fallback);
+  }
   return fallback;
 }
 
-export async function buildCategoryAccessLegs(
+/**
+ * Synchronous Phase-1 access leg builder (0 ms network wait!).
+ * Uses cached live OSRM metrics immediately when available, or calibrated road estimates
+ * so routes render instantaneously before background OSRM street refinement.
+ */
+export function buildInstantAccessLegs(
   customPoint: PlacePoint,
   hubs: PlacePoint[],
   direction: 'from' | 'to',
   maxCandidates = 10
-): Promise<JourneyLeg[]> {
+): JourneyLeg[] {
   const ranked = hubs
     .map((hub) => ({
       hub,
@@ -119,45 +148,134 @@ export async function buildCategoryAccessLegs(
     selected.push(...ranked.slice(0, 2).map((r) => r.hub));
   }
 
-  const groups = await Promise.all(
-    selected.map(async (hub) => {
-      const fromPt = direction === 'from' ? customPoint : hub;
-      const toPt = direction === 'from' ? hub : customPoint;
-      const road = await getRoadMetrics(fromPt.latitude, fromPt.longitude, toPt.latitude, toPt.longitude);
-      const kmLabel = `${road.distanceKm.toFixed(1)} km`;
-      const legs: JourneyLeg[] = [];
+  const legs: JourneyLeg[] = [];
+  for (const hub of selected) {
+    const fromPt = direction === 'from' ? customPoint : hub;
+    const toPt = direction === 'from' ? hub : customPoint;
+    const road = getFastRoadEstimate(fromPt.latitude, fromPt.longitude, toPt.latitude, toPt.longitude);
+    const kmLabel = `${road.distanceKm.toFixed(1)} km`;
 
-      if (road.distanceKm <= 1.8) {
-        legs.push({
-          fromPlaceId: fromPt.id,
-          toPlaceId: toPt.id,
-          mode: 'Walk',
-          fareRupiah: 0,
-          minutes: estimateWalkMinutes(road.distanceKm),
-          boardingBufferMinutes: 0,
-          fareQuality: 'Verified',
-          note: `Jalan kaki ${kmLabel}`,
-          geometry: road.geometry,
-        });
-      }
-
+    if (road.distanceKm <= 1.8) {
       legs.push({
         fromPlaceId: fromPt.id,
         toPlaceId: toPt.id,
-        mode: 'Ojek',
-        fareRupiah: estimateOjekFareRupiah(road.distanceKm),
-        minutes: road.durationMinutes,
+        mode: 'Walk',
+        fareRupiah: 0,
+        minutes: estimateWalkMinutes(road.distanceKm),
         boardingBufferMinutes: 0,
-        fareQuality: 'Estimated',
-        note: road.viaOsrm
-          ? `Est. GoRide / GrabBike · ${kmLabel}`
-          : `Est. GoRide / GrabBike · ~${kmLabel}`,
+        fareQuality: 'Verified',
+        note: `Jalan kaki ${kmLabel}`,
         geometry: road.geometry,
       });
+    }
 
-      return legs;
+    legs.push({
+      fromPlaceId: fromPt.id,
+      toPlaceId: toPt.id,
+      mode: 'Ojek',
+      fareRupiah: estimateOjekFareRupiah(road.distanceKm),
+      minutes: road.durationMinutes,
+      boardingBufferMinutes: 0,
+      fareQuality: 'Estimated',
+      note: road.viaOsrm
+        ? `Est. GoRide / GrabBike · ${kmLabel}`
+        : `Est. GoRide / GrabBike · ~${kmLabel}`,
+      geometry: road.geometry,
+    });
+  }
+
+  return legs;
+}
+
+/**
+ * Phase-2 progressive OSRM refinement:
+ * Fetches real street geometry + exact distance ONLY for the few unique Ojek/Walk
+ * legs actually present in the displayed top Pareto routes (typically 2-5 requests
+ * instead of 21 burst requests!).
+ */
+export async function refineJourneysWithOsrm(
+  journeys: JourneyOption[],
+  placesById: Map<string, PlacePoint>,
+  signal?: AbortSignal
+): Promise<JourneyOption[] | null> {
+  const pairMap = new Map<string, { from: PlacePoint; to: PlacePoint }>();
+  for (const j of journeys) {
+    for (const leg of j.legs) {
+      if (leg.mode !== 'Ojek' && leg.mode !== 'Walk') continue;
+      if (leg.geometry && leg.geometry.length >= 2) continue;
+      const from = placesById.get(leg.fromPlaceId);
+      const to = placesById.get(leg.toPlaceId);
+      if (!from || !to) continue;
+      const key = `${leg.fromPlaceId}->${leg.toPlaceId}`;
+      if (!pairMap.has(key)) pairMap.set(key, { from, to });
+    }
+  }
+
+  if (pairMap.size === 0) return null;
+
+  const metricsByPair = new Map<string, RoadMetrics>();
+  await Promise.all(
+    Array.from(pairMap.entries()).map(async ([key, pair]) => {
+      const m = await getRoadMetrics(
+        pair.from.latitude,
+        pair.from.longitude,
+        pair.to.latitude,
+        pair.to.longitude,
+        signal
+      );
+      metricsByPair.set(key, m);
     })
   );
 
-  return groups.flat();
+  if (signal?.aborted) return null;
+
+  const updated = journeys.map((journey): JourneyOption => {
+    let changed = false;
+    const newLegs = journey.legs.map((leg) => {
+      const m = metricsByPair.get(`${leg.fromPlaceId}->${leg.toPlaceId}`);
+      if (!m || !m.viaOsrm) return leg;
+      changed = true;
+      const kmLabel = `${m.distanceKm.toFixed(1)} km`;
+      if (leg.mode === 'Walk') {
+        return {
+          ...leg,
+          minutes: estimateWalkMinutes(m.distanceKm),
+          note: leg.note?.includes('langsung') ? `Jalan kaki langsung ${kmLabel}` : `Jalan kaki ${kmLabel}`,
+          geometry: m.geometry,
+        };
+      }
+      const newFare = estimateOjekFareRupiah(m.distanceKm);
+      const risk = assessLegFareRisk('Ojek', newFare, leg.fareQuality, leg.note);
+      return {
+        ...leg,
+        fareRupiah: newFare,
+        fareMaxRupiah: risk.maxFareRupiah,
+        fareRiskNote: risk.reason,
+        minutes: m.durationMinutes,
+        note: leg.note?.includes('langsung')
+          ? `GoRide / GrabBike langsung · ${kmLabel}`
+          : `Est. GoRide / GrabBike · ${kmLabel}`,
+        geometry: m.geometry,
+      };
+    });
+
+    if (!changed) return journey;
+
+    const totalFareRupiah = newLegs.reduce((s, l) => s + l.fareRupiah, 0);
+    const totalMaxFareRupiah = newLegs.reduce((s, l) => s + (l.fareMaxRupiah ?? l.fareRupiah), 0);
+    const inVehicleMinutes = newLegs.reduce((s, l) => s + l.minutes, 0);
+    const transferBufferMinutes = newLegs.reduce((s, l) => s + l.boardingBufferMinutes, 0);
+
+    return {
+      ...journey,
+      totalFareRupiah,
+      totalMaxFareRupiah,
+      inVehicleMinutes,
+      transferBufferMinutes,
+      totalMinutes: inVehicleMinutes + transferBufferMinutes,
+      legs: newLegs,
+    };
+  });
+
+  return attachParetoMetadata(updated);
 }

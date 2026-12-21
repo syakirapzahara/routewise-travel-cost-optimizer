@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Compass, Info } from 'lucide-react';
 
 interface TopBarProps {
@@ -5,7 +6,7 @@ interface TopBarProps {
   onResetHome: () => void;
 }
 
-export function TopBar({ onOpenPolicy, onResetHome }: TopBarProps) {
+export const TopBar = memo(function TopBar({ onOpenPolicy, onResetHome }: TopBarProps) {
   return (
     <header className="h-[46px] bg-white border-b border-slate-200/80 px-4 flex items-center justify-between gap-4 relative z-40">
       {/* Brand Wordmark (clicking resets to home discovery state) */}
@@ -38,4 +39,4 @@ export function TopBar({ onOpenPolicy, onResetHome }: TopBarProps) {
       </button>
     </header>
   );
-}
+});

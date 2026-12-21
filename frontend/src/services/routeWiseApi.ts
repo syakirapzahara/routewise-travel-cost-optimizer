@@ -7,7 +7,7 @@ import {
 } from '../engine/fareModels';
 import { computeSignature, findParetoPreviewRoutes } from '../engine/paretoPlanner';
 import type { JourneyLeg, JourneyOption, PlacePoint, TransportMode } from '../types/transit';
-import { buildCategoryAccessLegs, getRoadMetrics } from './osrmService';
+import { buildInstantAccessLegs, getFastRoadEstimate, refineJourneysWithOsrm } from './osrmService';
 
 const ENV_API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/+$/, '') || '';
 const TIMEOUT_MS = 2500;
@@ -108,7 +108,6 @@ export class RouteWiseApi {
   mode: ConnectionMode = ENV_API_BASE ? 'checking' : 'preview';
 
   async loadHubs(): Promise<{ hubs: PlacePoint[]; mode: ConnectionMode }> {
-    // Only call external ASP.NET Core backend when explicitly configured via VITE_API_BASE_URL
     if (!this.baseUrl) {
       this.mode = 'preview';
       return { hubs: PREVIEW_HUBS, mode: 'preview' };
@@ -125,12 +124,19 @@ export class RouteWiseApi {
     }
   }
 
+  /**
+   * Two-phase instant planning:
+   * - Returns routes immediately (< 15ms) with zero network blocking.
+   * - Calls `onRefined` asynchronously once live OSRM street geometries arrive for the displayed legs.
+   */
   async planJourneys(
     origin: PlacePoint,
     destination: PlacePoint,
     allowedModes: Set<TransportMode>,
     hubs: PlacePoint[],
-    placesById: Map<string, PlacePoint>
+    placesById: Map<string, PlacePoint>,
+    onRefined?: (refined: JourneyOption[]) => void,
+    signal?: AbortSignal
   ): Promise<SearchJourneysResult> {
     if (
       haversineKm(origin.latitude, origin.longitude, destination.latitude, destination.longitude) < 0.08
@@ -169,13 +175,13 @@ export class RouteWiseApi {
       }
     }
 
-    // Client-side Pareto Engine + Live OSRM Road Routing
+    // Phase 1: Instant synchronous Pareto routes (zero waiting for 20+ OSRM calls!)
     const extraConnections: JourneyLeg[] = [];
     if (origin.isCustom) {
-      extraConnections.push(...(await buildCategoryAccessLegs(origin, hubs, 'from', 10)));
+      extraConnections.push(...buildInstantAccessLegs(origin, hubs, 'from', 10));
     }
     if (destination.isCustom) {
-      extraConnections.push(...(await buildCategoryAccessLegs(destination, hubs, 'to', 10)));
+      extraConnections.push(...buildInstantAccessLegs(destination, hubs, 'to', 10));
     }
 
     const straightKm = haversineKm(
@@ -185,7 +191,7 @@ export class RouteWiseApi {
       destination.longitude
     );
     if (straightKm <= 48) {
-      const direct = await getRoadMetrics(
+      const direct = getFastRoadEstimate(
         origin.latitude,
         origin.longitude,
         destination.latitude,
@@ -228,6 +234,15 @@ export class RouteWiseApi {
       extraConnections,
       placesById
     );
+
+    // Phase 2: Progressively refine ONLY displayed access legs with live OSRM road geometry in background
+    if (onRefined && journeys.length > 0 && !signal?.aborted) {
+      refineJourneysWithOsrm(journeys, placesById, signal).then((refined) => {
+        if (refined && !signal?.aborted) {
+          onRefined(refined);
+        }
+      });
+    }
 
     return {
       journeys,
