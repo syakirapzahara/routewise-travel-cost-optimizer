@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Layers, Maximize2 } from 'lucide-react';
 import { HUB_TYPE_LABELS, MODE_STYLES } from '../../config/transitConfig';
+import { getCorridorGeometry } from '../../data/corridorGeometries';
 import { haversineKm } from '../../engine/fareModels';
 import type { JourneyLeg, JourneyOption, PlacePoint, TransportMode } from '../../types/transit';
 import { formatDuration, formatFareRange } from '../../utils/format';
@@ -179,14 +180,25 @@ export const TransitMap = memo(function TransitMap({
       const b = placesMap.get(leg.toPlaceId);
       if (!a || !b) return null;
       if (leg.viaPlaceIds && leg.viaPlaceIds.length > 0) {
-        const pts: [number, number][] = [[a.latitude, a.longitude]];
+        const stops: PlacePoint[] = [a];
         for (const vid of leg.viaPlaceIds) {
           const vp = placesMap.get(vid);
-          if (vp) pts.push([vp.latitude, vp.longitude]);
+          if (vp) stops.push(vp);
         }
-        pts.push([b.latitude, b.longitude]);
+        stops.push(b);
+        const pts: [number, number][] = [];
+        for (let i = 0; i < stops.length - 1; i++) {
+          const seg = getCorridorGeometry(stops[i], stops[i + 1], leg.mode) ?? [
+            [stops[i].latitude, stops[i].longitude],
+            [stops[i + 1].latitude, stops[i + 1].longitude],
+          ];
+          if (pts.length > 0) pts.push(...seg.slice(1));
+          else pts.push(...seg);
+        }
         return pts;
       }
+      const corridor = getCorridorGeometry(a, b, leg.mode);
+      if (corridor) return corridor;
       const p1: [number, number] = [a.latitude, a.longitude];
       const p2: [number, number] = [b.latitude, b.longitude];
       return MODE_STYLES[leg.mode].curved ? buildCurvedArc(p1, p2) : [p1, p2];
