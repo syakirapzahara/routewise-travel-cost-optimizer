@@ -167,6 +167,13 @@ export class RouteWiseApi {
           body: JSON.stringify(body),
         });
         const list: JourneyOption[] = (res.journeys ?? []).map(normalizeJourney);
+        if (onRefined && list.length > 0 && !signal?.aborted) {
+          refineJourneysWithOsrm(list, placesById, allowedModes, signal).then((refined) => {
+            if (refined && !signal?.aborted) {
+              onRefined(refined);
+            }
+          });
+        }
         return {
           journeys: list,
           mode: 'live',

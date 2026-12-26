@@ -12,8 +12,10 @@ import { attachParetoMetadata, computeOverallQuality, computeSignature } from '.
 import type { HubType, JourneyLeg, JourneyOption, PlacePoint, TransportMode } from '../types/transit';
 
 const OSRM_TIMEOUT_MS = 2300;
+const OSRM_TRANSIT_GEOM_TIMEOUT_MS = 3200;
 const MAX_FALLBACK_OJEK_STRAIGHT_KM = 45;
 const MAX_VALID_OJEK_ROAD_KM = 70;
+const ROAD_TRANSIT_MODES = new Set<TransportMode>(['Shuttle', 'Bus', 'TransJakarta']);
 
 export interface RoadMetrics {
   distanceKm: number;
@@ -24,6 +26,7 @@ export interface RoadMetrics {
 }
 
 const roadCache = new Map<string, RoadMetrics>();
+const transitGeomCache = new Map<string, [number, number][] | null>();
 
 const CATEGORY_MAX_RADIUS_KM: Partial<Record<HubType, number>> = {
   TransJakartaStop: 5.5,
@@ -208,11 +211,52 @@ export function buildInstantAccessLegs(
   return legs;
 }
 
+async function getRoadTransitGeometry(
+  points: PlacePoint[],
+  signal?: AbortSignal
+): Promise<[number, number][] | null> {
+  if (points.length < 2) return null;
+  const key = points.map((p) => `${p.latitude.toFixed(3)},${p.longitude.toFixed(3)}`).join('->');
+  if (transitGeomCache.has(key)) return transitGeomCache.get(key) ?? null;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), OSRM_TRANSIT_GEOM_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  signal?.addEventListener('abort', onAbort, { once: true });
+
+  try {
+    const coordList = points.map((p) => `${p.longitude.toFixed(5)},${p.latitude.toFixed(5)}`).join(';');
+    const url = `https://router.project-osrm.org/route/v1/driving/${coordList}?overview=simplified&geometries=geojson`;
+    const res = await fetch(url, { signal: controller.signal });
+    if (res.ok) {
+      const data = await res.json();
+      const coords = data?.routes?.[0]?.geometry?.coordinates;
+      if (Array.isArray(coords) && coords.length >= 2) {
+        const polyline: [number, number][] = coords.map(([lng, lat]: [number, number]) => [lat, lng]);
+        transitGeomCache.set(key, polyline);
+        return polyline;
+      }
+    }
+  } catch {
+    // Graceful fallback: keep schematic polyline
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
+
+  if (!signal?.aborted) {
+    transitGeomCache.set(key, null);
+  }
+  return null;
+}
+
 /**
  * Phase-2 progressive OSRM refinement:
- * Fetches real street geometry + exact distance ONLY for the displayed Ojek/Walk legs,
- * and AUTOMATICALLY drops any journey whose Ojek/Walk leg turns out to cross water (mode=ferry)
- * or exceeds realistic motorcycle distance!
+ * - Fetches real street geometry + exact distance for displayed Ojek/Walk legs
+ *   (dropping water-crossing Ojek and upgrading >30 min walks to Ojek).
+ * - Fetches real highway/road geometry ONLY (without altering curated fares/durations)
+ *   for Shuttle, Bus, and TransJakarta so coastal corridors like Semarang–Jepara follow
+ *   actual roads on land instead of straight lines cutting across bays/sea.
  */
 export async function refineJourneysWithOsrm(
   journeys: JourneyOption[],
@@ -221,23 +265,47 @@ export async function refineJourneysWithOsrm(
   signal?: AbortSignal
 ): Promise<JourneyOption[] | null> {
   const pairMap = new Map<string, { from: PlacePoint; to: PlacePoint }>();
+  const roadTransitMap = new Map<string, PlacePoint[]>();
+
+  const roadTransitKey = (leg: JourneyLeg): string => {
+    const via = leg.viaPlaceIds && leg.viaPlaceIds.length > 0 ? `:${leg.viaPlaceIds.join(',')}` : '';
+    return `${leg.fromPlaceId}->${leg.toPlaceId}${via}`;
+  };
+
   for (const j of journeys) {
     for (const leg of j.legs) {
-      if (leg.mode !== 'Ojek' && leg.mode !== 'Walk') continue;
       if (leg.geometry && leg.geometry.length >= 2) continue;
       const from = placesById.get(leg.fromPlaceId);
       const to = placesById.get(leg.toPlaceId);
       if (!from || !to) continue;
-      const key = `${leg.fromPlaceId}->${leg.toPlaceId}`;
-      if (!pairMap.has(key)) pairMap.set(key, { from, to });
+
+      if (leg.mode === 'Ojek' || leg.mode === 'Walk') {
+        const key = `${leg.fromPlaceId}->${leg.toPlaceId}`;
+        if (!pairMap.has(key)) pairMap.set(key, { from, to });
+      } else if (ROAD_TRANSIT_MODES.has(leg.mode)) {
+        const key = roadTransitKey(leg);
+        if (!roadTransitMap.has(key)) {
+          const waypoints: PlacePoint[] = [from];
+          if (leg.viaPlaceIds) {
+            for (const vid of leg.viaPlaceIds) {
+              const vp = placesById.get(vid);
+              if (vp) waypoints.push(vp);
+            }
+          }
+          waypoints.push(to);
+          roadTransitMap.set(key, waypoints);
+        }
+      }
     }
   }
 
-  if (pairMap.size === 0) return null;
+  if (pairMap.size === 0 && roadTransitMap.size === 0) return null;
 
   const metricsByPair = new Map<string, RoadMetrics>();
-  await Promise.all(
-    Array.from(pairMap.entries()).map(async ([key, pair]) => {
+  const transitGeomByKey = new Map<string, [number, number][] | null>();
+
+  await Promise.all([
+    ...Array.from(pairMap.entries()).map(async ([key, pair]) => {
       const m = await getRoadMetrics(
         pair.from.latitude,
         pair.from.longitude,
@@ -246,8 +314,12 @@ export async function refineJourneysWithOsrm(
         signal
       );
       metricsByPair.set(key, m);
-    })
-  );
+    }),
+    ...Array.from(roadTransitMap.entries()).map(async ([key, points]) => {
+      const geom = await getRoadTransitGeometry(points, signal);
+      transitGeomByKey.set(key, geom);
+    }),
+  ]);
 
   if (signal?.aborted) return null;
 
@@ -259,6 +331,15 @@ export async function refineJourneysWithOsrm(
     let changed = false;
 
     const newLegs = journey.legs.map((leg) => {
+      if (ROAD_TRANSIT_MODES.has(leg.mode) && (!leg.geometry || leg.geometry.length < 2)) {
+        const geom = transitGeomByKey.get(roadTransitKey(leg));
+        if (geom && geom.length >= 2) {
+          changed = true;
+          return { ...leg, geometry: geom };
+        }
+        return leg;
+      }
+
       const m = metricsByPair.get(`${leg.fromPlaceId}->${leg.toPlaceId}`);
       if (!m) return leg;
       if (m.crossesWater || (leg.mode === 'Ojek' && m.distanceKm > MAX_VALID_OJEK_ROAD_KM)) {
