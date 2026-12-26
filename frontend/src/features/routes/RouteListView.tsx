@@ -15,9 +15,11 @@ interface RouteListViewProps {
   origin: PlacePoint | null;
   destination: PlacePoint | null;
   journeys: JourneyOption[];
+  placesById: Map<string, PlacePoint>;
   selectedIndex: number;
   sortBy: SortCriterion;
   loading: boolean;
+  notice: string | null;
   recentSearches: RecentSearchItem[];
   onChangeSort: (sort: SortCriterion) => void;
   onSelectRoute: (idx: number) => void;
@@ -35,9 +37,11 @@ export const RouteListView = memo(function RouteListView({
   origin,
   destination,
   journeys,
+  placesById,
   selectedIndex,
   sortBy,
   loading,
+  notice,
   recentSearches,
   onChangeSort,
   onSelectRoute,
@@ -178,11 +182,11 @@ export const RouteListView = memo(function RouteListView({
           ))}
         </div>
       ) : journeys.length === 0 ? (
-        <div className="rounded-xl bg-white border border-dashed border-slate-300 p-6 text-center">
-          <Route className="w-5 h-5 text-slate-400 mx-auto mb-1.5" />
-          <p className="text-[12.5px] font-bold text-[#111922]">Rute belum ditemukan</p>
-          <p className="text-[11.5px] text-slate-500 mt-1">
-            Coba aktifkan filter moda lain atau pilih dua lokasi berbeda.
+        <div className="rounded-xl bg-white border border-dashed border-slate-300 p-5 text-center space-y-1.5">
+          <Route className="w-5 h-5 text-slate-400 mx-auto" />
+          <p className="text-[12.5px] font-bold text-[#0f1722]">Rute belum tersedia</p>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            {notice || 'Coba aktifkan filter moda lain atau pilih lokasi lain dalam jaringan cakupan RouteWise.'}
           </p>
         </div>
       ) : (
@@ -191,6 +195,7 @@ export const RouteListView = memo(function RouteListView({
             <RouteCard
               key={journey.signature}
               journey={journey}
+              placesById={placesById}
               selected={idx === selectedIndex}
               onSelect={() => onSelectRoute(idx)}
             />

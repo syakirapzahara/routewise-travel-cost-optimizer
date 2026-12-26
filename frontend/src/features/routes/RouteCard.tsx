@@ -1,11 +1,12 @@
 import { ChevronRight } from 'lucide-react';
 import { ModeIcon } from '../../components/ModeIcon';
 import { MODE_STYLES } from '../../config/transitConfig';
-import type { JourneyLeg, JourneyOption } from '../../types/transit';
+import type { JourneyLeg, JourneyOption, PlacePoint } from '../../types/transit';
 import { formatDuration, formatFareRange } from '../../utils/format';
 
 interface RouteCardProps {
   journey: JourneyOption;
+  placesById: Map<string, PlacePoint>;
   selected: boolean;
   onSelect: () => void;
 }
@@ -30,11 +31,36 @@ function getFriendlyChipLabel(leg: JourneyLeg): string {
   if (leg.mode === 'KRL' && note.includes('commuter line bandung')) {
     return 'Commuter Line';
   }
+  if (leg.mode === 'Ferry' && (note.includes('fast boat') || note.includes('kapal cepat') || note.includes('express'))) {
+    return 'Kapal Cepat';
+  }
   return MODE_STYLES[leg.mode].label;
 }
 
-export function RouteCard({ journey, selected, onSelect }: RouteCardProps) {
+function getKeyViaSummary(journey: JourneyOption, placesById: Map<string, PlacePoint>): string | null {
+  if (journey.legs.length <= 1) return null;
+  const stops: string[] = [];
+  for (let i = 0; i < journey.legs.length - 1; i++) {
+    const id = journey.legs[i].toPlaceId;
+    const p = placesById.get(id);
+    if (!p || p.isCustom) continue;
+    const short = p.name
+      .split('(')[0]
+      .replace(/^Stasiun\s+/i, 'St. ')
+      .replace(/^Terminal Bus\s+/i, 'Term. ')
+      .replace(/^Pelabuhan\s+/i, 'Pel. ')
+      .replace(/^Pool Shuttle\s+/i, 'Pool ')
+      .trim();
+    if (!stops.includes(short)) stops.push(short);
+  }
+  if (stops.length === 0) return null;
+  const preview = stops.slice(0, 2).join(' · ');
+  return stops.length > 2 ? `via ${preview} +${stops.length - 2}` : `via ${preview}`;
+}
+
+export function RouteCard({ journey, placesById, selected, onSelect }: RouteCardProps) {
   const accent = getDominantAccent(journey);
+  const viaSummary = getKeyViaSummary(journey, placesById);
   const totalInVeh = Math.max(
     journey.legs.reduce((s, l) => s + l.minutes, 0),
     1
@@ -151,6 +177,13 @@ export function RouteCard({ journey, selected, onSelect }: RouteCardProps) {
           );
         })}
       </div>
+
+      {/* Row 5: Concise Key Transfer Hub Preview (helps user compare hubs at a glance) */}
+      {viaSummary && (
+        <div className="mt-2 pt-1.5 border-t border-slate-100 text-[10px] text-slate-500 truncate">
+          {viaSummary}
+        </div>
+      )}
     </article>
   );
 }

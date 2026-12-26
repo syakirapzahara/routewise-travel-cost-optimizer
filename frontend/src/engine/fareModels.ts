@@ -43,6 +43,32 @@ export function estimateWalkMinutes(distanceKm: number): number {
   return Math.max(3, Math.round(distanceKm * 13));
 }
 
+export type IslandZone = 'Java' | 'Karimunjawa' | 'Bali' | 'NusaPenida' | 'Lombok' | 'Sumatra' | 'Other';
+
+/**
+ * Classifies Indonesian coordinates into land/island zones so road-only modes
+ * (Walk / Ojek Online) NEVER cross open sea straits (Java <-> Karimunjawa,
+ * Bali <-> Nusa Penida, Java <-> Bali, Bali <-> Lombok, Java <-> Sumatra).
+ */
+export function getIslandZone(lat: number, lon: number): IslandZone {
+  if (lat >= -6.08 && lat <= -5.65 && lon >= 110.2 && lon <= 110.7) return 'Karimunjawa';
+  if (lat >= -8.86 && lat <= -8.64 && lon >= 115.4 && lon <= 115.66) return 'NusaPenida';
+  if (lat >= -9.05 && lat <= -8.15 && lon >= 115.78 && lon <= 116.82) return 'Lombok';
+  if (lat >= -8.88 && lat <= -8.04 && lon >= 114.42 && lon <= 115.72) return 'Bali';
+  if ((lon < 105.87 && lat > -6.0) || lon < 105.1) return 'Sumatra';
+  if (lat >= -8.85 && lat <= -5.85 && lon >= 105.05 && lon <= 114.42) return 'Java';
+  return 'Other';
+}
+
+export function canConnectByLand(lat1: number, lon1: number, lat2: number, lon2: number): boolean {
+  const z1 = getIslandZone(lat1, lon1);
+  const z2 = getIslandZone(lat2, lon2);
+  if (z1 === 'Other' || z2 === 'Other') {
+    return haversineKm(lat1, lon1, lat2, lon2) <= 25;
+  }
+  return z1 === z2;
+}
+
 function roundUp(value: number, step: number): number {
   return Math.ceil(value / step) * step;
 }

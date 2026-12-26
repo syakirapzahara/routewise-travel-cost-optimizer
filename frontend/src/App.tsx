@@ -37,6 +37,7 @@ export function App() {
   );
   const [sortBy, setSortBy] = useState<SortCriterion>('fare');
   const [rawJourneys, setRawJourneys] = useState<JourneyOption[]>([]);
+  const [searchNotice, setSearchNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const [inspectorOpen, setInspectorOpen] = useState(true);
@@ -96,6 +97,7 @@ export function App() {
   useEffect(() => {
     if (!origin || !destination || hubs.length === 0) {
       setRawJourneys([]);
+      setSearchNotice(null);
       setLoading(false);
       return;
     }
@@ -103,6 +105,7 @@ export function App() {
     const seq = ++searchSeqRef.current;
     const abortCtrl = new AbortController();
     setLoading(true);
+    setSearchNotice(null);
 
     (async () => {
       const res = await apiRef.current.planJourneys(
@@ -114,11 +117,17 @@ export function App() {
         (refined) => {
           if (seq !== searchSeqRef.current || abortCtrl.signal.aborted) return;
           setRawJourneys(refined);
+          if (refined.length === 0) {
+            setSearchNotice(
+              'Rute darat melintasi perairan tidak tersedia. Gunakan titik pelabuhan/bandara terdekat atau pilih lokasi di cakupan aktif RouteWise.'
+            );
+          }
         },
         abortCtrl.signal
       );
       if (seq !== searchSeqRef.current || abortCtrl.signal.aborted) return;
       setRawJourneys(res.journeys);
+      setSearchNotice(res.notice);
       setSelectedIndex(0);
       setHighlightedLeg(-1);
       setLoading(false);
@@ -305,9 +314,11 @@ export function App() {
               origin={origin}
               destination={destination}
               journeys={sortedJourneys}
+              placesById={placesById}
               selectedIndex={safeSelectedIdx}
               sortBy={sortBy}
               loading={loading}
+              notice={searchNotice}
               recentSearches={recentSearches}
               onChangeSort={handleChangeSort}
               onSelectRoute={handleSelectRoute}

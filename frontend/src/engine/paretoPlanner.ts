@@ -28,7 +28,9 @@ function worstQuality(a: DataQuality, b: DataQuality): DataQuality {
 }
 
 export function computeSignature(legs: JourneyLeg[]): string {
-  return legs.map((l) => `${l.fromPlaceId}-${l.mode}-${l.toPlaceId}`).join('|');
+  return legs
+    .map((l) => `${l.fromPlaceId}-${l.mode}-${l.toPlaceId}-${Math.round(l.fareRupiah)}-${Math.round(l.minutes)}`)
+    .join('|');
 }
 
 function consolidateContinuousLegs(

@@ -50,7 +50,12 @@ export const PREVIEW_HUBS: PlacePoint[] = [
   { id: 'YIA', code: 'YIA', name: 'Bandara Internasional Yogyakarta (YIA)', address: 'Temon, Kulon Progo, DIY', city: 'Kulon Progo', hubType: 'Airport', latitude: -7.9056, longitude: 110.0581, isCustom: false },
   { id: 'SLO', code: 'SLO', name: 'Stasiun Solo Balapan', address: 'Jl. Wolter Monginsidi, Banjarsari', city: 'Surakarta', hubType: 'TrainStation', latitude: -7.5572, longitude: 110.8214, isCustom: false },
 
-  // East Java & Bali
+  // East Java, Bali, Karimunjawa, Nusa Penida, Lombok & Sunda Strait
+  { id: 'PRT_JPR', code: 'PRT_JPR', name: 'Pelabuhan Kartini Jepara', address: 'Bulu, Jepara, Jawa Tengah', city: 'Jepara', hubType: 'FerryPort', latitude: -6.5892, longitude: 110.6542, isCustom: false },
+  { id: 'PRT_KMJ', code: 'PRT_KMJ', name: 'Pelabuhan Karimunjawa', address: 'Karimunjawa, Jepara, Jawa Tengah', city: 'Karimunjawa', hubType: 'FerryPort', latitude: -5.8819, longitude: 110.4357, isCustom: false },
+  { id: 'PRT_MRK', code: 'PRT_MRK', name: 'Pelabuhan Merak (ASDP)', address: 'Tamansari, Pulomerak, Banten', city: 'Cilegon', hubType: 'FerryPort', latitude: -5.9306, longitude: 105.9936, isCustom: false },
+  { id: 'PRT_BKH', code: 'PRT_BKH', name: 'Pelabuhan Bakauheni (ASDP)', address: 'Bakauheni, Lampung Selatan', city: 'Lampung Selatan', hubType: 'FerryPort', latitude: -5.8691, longitude: 105.7524, isCustom: false },
+  { id: 'BDL', code: 'BDL', name: 'Terminal Rajabasa / Bandar Lampung', address: 'Jl. Z.A. Pagar Alam, Rajabasa', city: 'Bandar Lampung', hubType: 'BusTerminal', latitude: -5.3752, longitude: 105.2392, isCustom: false },
   { id: 'SBY', code: 'SBY', name: 'Stasiun Surabaya Gubeng', address: 'Jl. Gubeng Masjid, Tambaksari', city: 'Surabaya', hubType: 'TrainStation', latitude: -7.2654, longitude: 112.7520, isCustom: false },
   { id: 'TRM_BGS', code: 'TRM_BGS', name: 'Terminal Bus Purabaya (Bungurasih)', address: 'Jl. Letjen Sutoyo, Waru, Sidoarjo', city: 'Surabaya', hubType: 'BusTerminal', latitude: -7.3511, longitude: 112.7250, isCustom: false },
   { id: 'SUB', code: 'SUB', name: 'Bandara Internasional Juanda (SUB)', address: 'Jl. Ir. H. Juanda, Sedati, Sidoarjo', city: 'Surabaya', hubType: 'Airport', latitude: -7.3798, longitude: 112.7868, isCustom: false },
@@ -59,6 +64,11 @@ export const PREVIEW_HUBS: PlacePoint[] = [
   { id: 'GLM', code: 'GLM', name: 'Pelabuhan & Terminal Gilimanuk', address: 'Gilimanuk, Melaya, Jembrana', city: 'Jembrana', hubType: 'FerryPort', latitude: -8.1620, longitude: 114.4360, isCustom: false },
   { id: 'DPS', code: 'DPS', name: 'Terminal Bus Mengwi (Denpasar)', address: 'Jl. Raya Mengwi, Badung', city: 'Denpasar', hubType: 'BusTerminal', latitude: -8.5453, longitude: 115.1778, isCustom: false },
   { id: 'NGU', code: 'NGU', name: 'Bandara I Gusti Ngurah Rai (DPS)', address: 'Jl. Raya Gusti Ngurah Rai, Tuban, Badung', city: 'Badung', hubType: 'Airport', latitude: -8.7482, longitude: 115.1672, isCustom: false },
+  { id: 'PRT_SNR', code: 'PRT_SNR', name: 'Pelabuhan Sanur (Fast Boat)', address: 'Jl. Matahari Terbit, Sanur', city: 'Denpasar', hubType: 'FerryPort', latitude: -8.6745, longitude: 115.2633, isCustom: false },
+  { id: 'PRT_NPD', code: 'PRT_NPD', name: 'Pelabuhan Banjar Nyuh (Nusa Penida)', address: 'Toyapakeh, Nusa Penida, Klungkung', city: 'Nusa Penida', hubType: 'FerryPort', latitude: -8.6806, longitude: 115.4906, isCustom: false },
+  { id: 'PRT_PDB', code: 'PRT_PDB', name: 'Pelabuhan Padangbai (Bali)', address: 'Padangbai, Manggis, Karangasem', city: 'Karangasem', hubType: 'FerryPort', latitude: -8.5327, longitude: 115.5091, isCustom: false },
+  { id: 'PRT_LMB', code: 'PRT_LMB', name: 'Pelabuhan Lembar (Lombok)', address: 'Lembar, Lombok Barat, NTB', city: 'Lombok Barat', hubType: 'FerryPort', latitude: -8.7327, longitude: 116.0748, isCustom: false },
+  { id: 'LOP', code: 'LOP', name: 'Bandara Internasional Lombok (LOP)', address: 'Pujut, Lombok Tengah, NTB', city: 'Lombok Tengah', hubType: 'Airport', latitude: -8.7573, longitude: 116.2767, isCustom: false },
 ];
 
 interface RawEdge {
@@ -179,14 +189,29 @@ const RAW_EDGES: RawEdge[] = [
   { from: 'TRM_GIW', to: 'YOG', mode: 'Ojek', fare: 24000, minutes: 20, quality: 'Estimated', note: 'Est. GoRide / GrabBike · 6,5 km' },
   { from: 'TRM_GIW', to: 'KAI_LPN', mode: 'Ojek', fare: 22000, minutes: 18, quality: 'Estimated', note: 'Est. GoRide / GrabBike · 5,8 km' },
 
-  // Domestic Flights
+  // Domestic Flights & Inter-Island Ferries
+  { from: 'SMG', to: 'PRT_JPR', mode: 'Shuttle', fare: 55000, minutes: 125, quality: 'Estimated', note: 'Travel / Bus Semarang–Pelabuhan Kartini Jepara' },
+  { from: 'PRT_JPR', to: 'PRT_KMJ', mode: 'Ferry', fare: 105000, minutes: 270, quality: 'Verified', note: 'KMP Siginjai ASDP (Jepara–Karimunjawa)' },
+  { from: 'PRT_JPR', to: 'PRT_KMJ', mode: 'Ferry', fare: 200000, minutes: 120, quality: 'Verified', note: 'Kapal Cepat Express Bahari (Jepara–Karimunjawa)' },
+  { from: 'TRM_KLD', to: 'PRT_MRK', mode: 'Bus', fare: 40000, minutes: 120, quality: 'Estimated', note: 'Bus AKAP Kalideres–Pelabuhan Merak' },
+  { from: 'PRT_MRK', to: 'PRT_BKH', mode: 'Ferry', fare: 22700, minutes: 135, quality: 'Verified', note: 'ASDP Ferizy Reguler (Merak–Bakauheni)' },
+  { from: 'PRT_BKH', to: 'BDL', mode: 'Bus', fare: 45000, minutes: 105, quality: 'Estimated', note: 'Bus Trans Sumatra / DAMRI (Bakauheni–Bandar Lampung)' },
+  { from: 'DPS', to: 'PRT_SNR', mode: 'Ojek', fare: 38000, minutes: 40, quality: 'Estimated', note: 'Est. GoRide / GrabBike · 18 km Mengwi–Sanur' },
+  { from: 'NGU', to: 'PRT_SNR', mode: 'Ojek', fare: 36000, minutes: 35, quality: 'Estimated', note: 'Est. GoRide / GrabBike · 16 km Bandara–Sanur' },
+  { from: 'PRT_SNR', to: 'PRT_NPD', mode: 'Ferry', fare: 125000, minutes: 45, quality: 'Estimated', note: 'Fast Boat Sanur–Banjar Nyuh Nusa Penida' },
+  { from: 'PRT_SNR', to: 'PRT_PDB', mode: 'Shuttle', fare: 85000, minutes: 75, quality: 'Estimated', note: 'Shuttle / Travel Sanur–Pelabuhan Padangbai' },
+  { from: 'PRT_PDB', to: 'PRT_LMB', mode: 'Ferry', fare: 65000, minutes: 270, quality: 'Verified', note: 'ASDP Ferizy Padangbai–Lembar Lombok' },
+  { from: 'PRT_LMB', to: 'LOP', mode: 'Shuttle', fare: 75000, minutes: 55, quality: 'Estimated', note: 'DAMRI / Travel Lembar–Bandara Lombok' },
   { from: 'CGK', to: 'YIA', mode: 'Flight', fare: 820000, minutes: 75, quality: 'Estimated', note: 'Penerbangan langsung CGK–YIA' },
   { from: 'CGK', to: 'SUB', mode: 'Flight', fare: 880000, minutes: 90, quality: 'Estimated', note: 'Penerbangan langsung CGK–SUB' },
   { from: 'CGK', to: 'NGU', mode: 'Flight', fare: 1180000, minutes: 115, quality: 'Estimated', note: 'Penerbangan langsung CGK–DPS' },
+  { from: 'CGK', to: 'LOP', mode: 'Flight', fare: 1250000, minutes: 120, quality: 'Estimated', note: 'Penerbangan langsung CGK–LOP (Lombok)' },
   { from: 'KJT', to: 'SUB', mode: 'Flight', fare: 890000, minutes: 85, quality: 'Estimated', note: 'Penerbangan langsung KJT–SUB' },
   { from: 'KJT', to: 'NGU', mode: 'Flight', fare: 980000, minutes: 95, quality: 'Estimated', note: 'Penerbangan langsung KJT–DPS' },
   { from: 'YIA', to: 'NGU', mode: 'Flight', fare: 850000, minutes: 80, quality: 'Estimated', note: 'Penerbangan langsung YIA–DPS' },
   { from: 'SUB', to: 'NGU', mode: 'Flight', fare: 620000, minutes: 60, quality: 'Estimated', note: 'Penerbangan langsung SUB–DPS' },
+  { from: 'SUB', to: 'LOP', mode: 'Flight', fare: 720000, minutes: 65, quality: 'Estimated', note: 'Penerbangan langsung SUB–LOP' },
+  { from: 'NGU', to: 'LOP', mode: 'Flight', fare: 480000, minutes: 35, quality: 'Estimated', note: 'Penerbangan langsung DPS–LOP' },
   { from: 'NGU', to: 'DPS', mode: 'Bus', fare: 20000, minutes: 70, quality: 'Verified', note: 'Trans Metro Dewata (Bandara–Mengwi)' },
 ];
 

@@ -95,4 +95,19 @@ public class ParetoJourneyPlannerTests
         Assert.DoesNotContain(routes[0].Legs, l => l.ToPlaceId == "TRM_KPR" || l.FromPlaceId == "TRM_KPR");
         Assert.Contains(routes[0].Legs, l => l.ToPlaceId == "KAI_KAC");
     }
+
+    [Fact]
+    public void Blocks_land_only_ojek_or_walk_across_indonesian_sea_straits()
+    {
+        // Semarang (Java) -> Karimunjawa (Java Sea) MUST NOT connect by land
+        Assert.False(FareModels.CanConnectByLand(-6.9643, 110.4278, -5.8819, 110.4357));
+        // Sanur (Bali) -> Nusa Penida MUST NOT connect by land
+        Assert.False(FareModels.CanConnectByLand(-8.6745, 115.2633, -8.6806, 115.4906));
+        // Ketapang (Java) -> Gilimanuk (Bali) MUST NOT connect by land
+        Assert.False(FareModels.CanConnectByLand(-8.1436, 114.3925, -8.1620, 114.4360));
+        // Merak (Java) -> Bakauheni (Sumatra) MUST NOT connect by land
+        Assert.False(FareModels.CanConnectByLand(-5.9306, 105.9936, -5.8691, 105.7524));
+        // Jatinangor -> Stasiun Rancaekek (both Java) CAN connect by land
+        Assert.True(FareModels.CanConnectByLand(-6.9334, 107.7722, -6.9598, 107.7568));
+    }
 }

@@ -105,40 +105,43 @@ public sealed class JourneyService : IJourneyService
             usedLiveRoad |= live;
         }
 
-        // Short regional trips (<= 48 km) also evaluate direct Walk / Ojek
+        // Short regional same-island trips (<= 48 km) also evaluate direct Walk / Ojek
         var straightKm = FareModels.HaversineKm(origin.Latitude, origin.Longitude, dest.Latitude, dest.Longitude);
-        if (straightKm <= 48.0)
+        if (straightKm <= 48.0 && FareModels.CanConnectByLand(origin.Latitude, origin.Longitude, dest.Latitude, dest.Longitude))
         {
             var direct = await _roadRouter.GetRoadRouteAsync(
                 origin.Latitude, origin.Longitude, dest.Latitude, dest.Longitude, ct);
             usedLiveRoad |= direct.ViaLiveRouter;
 
-            if (direct.DistanceKm <= 2.2)
+            if (!direct.CrossesWater)
             {
-                virtualConnections.Add(new Connection(
-                    origin.Id,
-                    dest.Id,
-                    TransportMode.Walk,
-                    0m,
-                    TimeSpan.FromMinutes(FareModels.EstimateWalkMinutes(direct.DistanceKm)),
-                    DataQuality.Verified,
-                    Note: $"Jalan kaki langsung {direct.DistanceKm:0.0} km",
-                    Geometry: direct.Geometry));
-            }
+                if (direct.DistanceKm <= 2.2)
+                {
+                    virtualConnections.Add(new Connection(
+                        origin.Id,
+                        dest.Id,
+                        TransportMode.Walk,
+                        0m,
+                        TimeSpan.FromMinutes(FareModels.EstimateWalkMinutes(direct.DistanceKm)),
+                        DataQuality.Verified,
+                        Note: $"Jalan kaki langsung {direct.DistanceKm:0.0} km",
+                        Geometry: direct.Geometry));
+                }
 
-            if (direct.DistanceKm <= 65.0)
-            {
-                virtualConnections.Add(new Connection(
-                    origin.Id,
-                    dest.Id,
-                    TransportMode.Ojek,
-                    FareModels.EstimateOjekFareRupiah(direct.DistanceKm),
-                    TimeSpan.FromMinutes(direct.DurationMinutes),
-                    DataQuality.Estimated,
-                    Note: direct.ViaLiveRouter
-                        ? $"Est. GoRide / GrabBike langsung · {direct.DistanceKm:0.0} km"
-                        : $"Est. GoRide / GrabBike langsung · ~{direct.DistanceKm:0.0} km",
-                    Geometry: direct.Geometry));
+                if (direct.DistanceKm <= 65.0)
+                {
+                    virtualConnections.Add(new Connection(
+                        origin.Id,
+                        dest.Id,
+                        TransportMode.Ojek,
+                        FareModels.EstimateOjekFareRupiah(direct.DistanceKm),
+                        TimeSpan.FromMinutes(direct.DurationMinutes),
+                        DataQuality.Estimated,
+                        Note: direct.ViaLiveRouter
+                            ? $"Est. GoRide / GrabBike langsung · {direct.DistanceKm:0.0} km"
+                            : $"Est. GoRide / GrabBike langsung · ~{direct.DistanceKm:0.0} km",
+                        Geometry: direct.Geometry));
+                }
             }
         }
 
@@ -189,6 +192,7 @@ public sealed class JourneyService : IJourneyService
         CancellationToken ct)
     {
         var ranked = hubs
+            .Where(h => FareModels.CanConnectByLand(customPoint.Latitude, customPoint.Longitude, h.Latitude, h.Longitude))
             .Select(h => (Hub: h, DistKm: FareModels.HaversineKm(customPoint.Latitude, customPoint.Longitude, h.Latitude, h.Longitude)))
             .OrderBy(x => x.DistKm)
             .ToList();
@@ -210,8 +214,10 @@ public sealed class JourneyService : IJourneyService
             if (selected.Count >= 10) break;
         }
 
+        // Only fall back to nearest same-island hub within realistic motorcycle reach (<= 45 km);
+        // NEVER invent a 100+ km or cross-sea Ojek leg!
         if (selected.Count == 0 && ranked.Count > 0)
-            selected.AddRange(ranked.Take(2).Select(x => x.Hub));
+            selected.AddRange(ranked.Where(x => x.DistKm <= 45.0).Take(2).Select(x => x.Hub));
 
         var tasks = selected.Select(async hub =>
         {
@@ -221,6 +227,9 @@ public sealed class JourneyService : IJourneyService
                 fromPt.Latitude, fromPt.Longitude, toPt.Latitude, toPt.Longitude, ct);
 
             var legs = new List<Connection>();
+            if (road.CrossesWater || road.DistanceKm > 70.0)
+                return (Legs: legs, Live: road.ViaLiveRouter);
+
             if (road.DistanceKm <= 1.8)
             {
                 legs.Add(new Connection(

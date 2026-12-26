@@ -32,7 +32,7 @@ public sealed class OsrmRoadRoutingService : IRoadRoutingService
         {
             var url = string.Format(
                 CultureInfo.InvariantCulture,
-                "route/v1/driving/{0:F5},{1:F5};{2:F5},{3:F5}?overview=simplified&geometries=geojson",
+                "route/v1/driving/{0:F5},{1:F5};{2:F5},{3:F5}?overview=simplified&geometries=geojson&steps=true",
                 fromLon, fromLat, toLon, toLat);
 
             using var response = await _http.GetAsync(url, cancellationToken);
@@ -43,6 +43,25 @@ public sealed class OsrmRoadRoutingService : IRoadRoutingService
                 if (doc.RootElement.TryGetProperty("routes", out var routes) && routes.GetArrayLength() > 0)
                 {
                     var route = routes[0];
+                    var crossesWater = false;
+                    if (route.TryGetProperty("legs", out var legsElem))
+                    {
+                        foreach (var legElem in legsElem.EnumerateArray())
+                        {
+                            if (!legElem.TryGetProperty("steps", out var stepsElem)) continue;
+                            foreach (var step in stepsElem.EnumerateArray())
+                            {
+                                if (step.TryGetProperty("mode", out var modeProp) &&
+                                    string.Equals(modeProp.GetString(), "ferry", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    crossesWater = true;
+                                    break;
+                                }
+                            }
+                            if (crossesWater) break;
+                        }
+                    }
+
                     var distanceKm = Math.Max(0.15, route.GetProperty("distance").GetDouble() / 1000.0);
                     var osrmMinutes = route.GetProperty("duration").GetDouble() / 60.0;
                     var calibratedMinutes = FareModels.CalibrateUrbanOjekMinutes(distanceKm, osrmMinutes);
@@ -60,7 +79,7 @@ public sealed class OsrmRoadRoutingService : IRoadRoutingService
                         }
                     }
 
-                    return new RoadRouteMetrics(distanceKm, calibratedMinutes, geometry, ViaLiveRouter: true);
+                    return new RoadRouteMetrics(distanceKm, calibratedMinutes, geometry, ViaLiveRouter: true, CrossesWater: crossesWater);
                 }
             }
         }

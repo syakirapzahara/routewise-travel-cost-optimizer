@@ -4,7 +4,8 @@ public sealed record RoadRouteMetrics(
     double DistanceKm,
     int DurationMinutes,
     IReadOnlyList<double[]>? Geometry,
-    bool ViaLiveRouter);
+    bool ViaLiveRouter,
+    bool CrossesWater = false);
 
 /// <summary>
 /// Outbound port for resolving real road distance, urban-calibrated duration,

@@ -68,7 +68,12 @@ public static class DatabaseSeeder
             P("YIA",     "Bandara Internasional Yogyakarta (YIA)",    "Kulon Progo",     "Temon, Kulon Progo, DIY",         HubType.Airport,       -7.9056, 110.0581),
             P("SLO",     "Stasiun Solo Balapan",                      "Surakarta",       "Jl. Wolter Monginsidi, Banjarsari", HubType.TrainStation,-7.5572, 110.8214),
 
-            // East Java & Bali
+            // East Java, Bali, Karimunjawa, Nusa Penida, Lombok & Sunda Strait
+            P("PRT_JPR", "Pelabuhan Kartini Jepara",                  "Jepara",          "Bulu, Jepara, Jawa Tengah",       HubType.FerryPort,     -6.5892, 110.6542),
+            P("PRT_KMJ", "Pelabuhan Karimunjawa",                     "Karimunjawa",     "Karimunjawa, Jepara, Jawa Tengah",HubType.FerryPort,     -5.8819, 110.4357),
+            P("PRT_MRK", "Pelabuhan Merak (ASDP)",                    "Cilegon",         "Tamansari, Pulomerak, Banten",    HubType.FerryPort,     -5.9306, 105.9936),
+            P("PRT_BKH", "Pelabuhan Bakauheni (ASDP)",                "Lampung Selatan", "Bakauheni, Lampung Selatan",      HubType.FerryPort,     -5.8691, 105.7524),
+            P("BDL",     "Terminal Rajabasa / Bandar Lampung",        "Bandar Lampung",  "Jl. Z.A. Pagar Alam, Rajabasa",   HubType.BusTerminal,   -5.3752, 105.2392),
             P("SBY",     "Stasiun Surabaya Gubeng",                   "Surabaya",        "Jl. Gubeng Masjid, Tambaksari",   HubType.TrainStation,  -7.2654, 112.7520),
             P("TRM_BGS", "Terminal Bus Purabaya (Bungurasih)",        "Surabaya",        "Jl. Letjen Sutoyo, Waru",         HubType.BusTerminal,   -7.3511, 112.7250),
             P("SUB",     "Bandara Internasional Juanda (SUB)",        "Surabaya",        "Jl. Ir. H. Juanda, Sedati",       HubType.Airport,       -7.3798, 112.7868),
@@ -77,6 +82,11 @@ public static class DatabaseSeeder
             P("GLM",     "Pelabuhan & Terminal Gilimanuk",            "Jembrana",        "Gilimanuk, Melaya, Jembrana",     HubType.FerryPort,     -8.1620, 114.4360),
             P("DPS",     "Terminal Bus Mengwi (Denpasar)",            "Denpasar",        "Jl. Raya Mengwi, Badung",         HubType.BusTerminal,   -8.5453, 115.1778),
             P("NGU",     "Bandara I Gusti Ngurah Rai (DPS)",          "Badung",          "Jl. Raya Gusti Ngurah Rai, Tuban",HubType.Airport,       -8.7482, 115.1672),
+            P("PRT_SNR", "Pelabuhan Sanur (Fast Boat)",               "Denpasar",        "Jl. Matahari Terbit, Sanur",      HubType.FerryPort,     -8.6745, 115.2633),
+            P("PRT_NPD", "Pelabuhan Banjar Nyuh (Nusa Penida)",       "Nusa Penida",     "Toyapakeh, Nusa Penida, Klungkung",HubType.FerryPort,    -8.6806, 115.4906),
+            P("PRT_PDB", "Pelabuhan Padangbai (Bali)",                "Karangasem",      "Padangbai, Manggis, Karangasem",  HubType.FerryPort,     -8.5327, 115.5091),
+            P("PRT_LMB", "Pelabuhan Lembar (Lombok)",                 "Lombok Barat",    "Lembar, Lombok Barat, NTB",       HubType.FerryPort,     -8.7327, 116.0748),
+            P("LOP",     "Bandara Internasional Lombok (LOP)",        "Lombok Tengah",   "Pujut, Lombok Tengah, NTB",       HubType.Airport,       -8.7573, 116.2767),
         };
         db.Places.AddRange(places);
 
@@ -192,14 +202,29 @@ public static class DatabaseSeeder
         Bi("TRM_GIW", "YOG",     TransportMode.Ojek,    24_000m,  20, DataQuality.Estimated, "Est. GoRide / GrabBike · 6,5 km");
         Bi("TRM_GIW", "KAI_LPN", TransportMode.Ojek,    22_000m,  18, DataQuality.Estimated, "Est. GoRide / GrabBike · 5,8 km");
 
-        // Domestic Flights
+        // Domestic Flights & Inter-Island Ferries
+        Bi("SMG",     "PRT_JPR", TransportMode.Shuttle,  55_000m, 125, DataQuality.Estimated, "Travel / Bus Semarang–Pelabuhan Kartini Jepara");
+        Bi("PRT_JPR", "PRT_KMJ", TransportMode.Ferry,   105_000m, 270, DataQuality.Verified,  "KMP Siginjai ASDP (Jepara–Karimunjawa)");
+        Bi("PRT_JPR", "PRT_KMJ", TransportMode.Ferry,   200_000m, 120, DataQuality.Verified,  "Kapal Cepat Express Bahari (Jepara–Karimunjawa)");
+        Bi("TRM_KLD", "PRT_MRK", TransportMode.Bus,      40_000m, 120, DataQuality.Estimated, "Bus AKAP Kalideres–Pelabuhan Merak");
+        Bi("PRT_MRK", "PRT_BKH", TransportMode.Ferry,    22_700m, 135, DataQuality.Verified,  "ASDP Ferizy Reguler (Merak–Bakauheni)");
+        Bi("PRT_BKH", "BDL",     TransportMode.Bus,      45_000m, 105, DataQuality.Estimated, "Bus Trans Sumatra / DAMRI (Bakauheni–Bandar Lampung)");
+        Bi("DPS",     "PRT_SNR", TransportMode.Ojek,     38_000m,  40, DataQuality.Estimated, "Est. GoRide / GrabBike · 18 km Mengwi–Sanur");
+        Bi("NGU",     "PRT_SNR", TransportMode.Ojek,     36_000m,  35, DataQuality.Estimated, "Est. GoRide / GrabBike · 16 km Bandara–Sanur");
+        Bi("PRT_SNR", "PRT_NPD", TransportMode.Ferry,   125_000m,  45, DataQuality.Estimated, "Fast Boat Sanur–Banjar Nyuh Nusa Penida");
+        Bi("PRT_SNR", "PRT_PDB", TransportMode.Shuttle,  85_000m,  75, DataQuality.Estimated, "Shuttle / Travel Sanur–Pelabuhan Padangbai");
+        Bi("PRT_PDB", "PRT_LMB", TransportMode.Ferry,    65_000m, 270, DataQuality.Verified,  "ASDP Ferizy Padangbai–Lembar Lombok");
+        Bi("PRT_LMB", "LOP",     TransportMode.Shuttle,  75_000m,  55, DataQuality.Estimated, "DAMRI / Travel Lembar–Bandara Lombok");
         Bi("CGK",     "YIA",     TransportMode.Flight,  820_000m,  75, DataQuality.Estimated, "Penerbangan langsung CGK–YIA");
         Bi("CGK",     "SUB",     TransportMode.Flight,  880_000m,  90, DataQuality.Estimated, "Penerbangan langsung CGK–SUB");
         Bi("CGK",     "NGU",     TransportMode.Flight,1_180_000m, 115, DataQuality.Estimated, "Penerbangan langsung CGK–DPS");
+        Bi("CGK",     "LOP",     TransportMode.Flight,1_250_000m, 120, DataQuality.Estimated, "Penerbangan langsung CGK–LOP (Lombok)");
         Bi("KJT",     "SUB",     TransportMode.Flight,  890_000m,  85, DataQuality.Estimated, "Penerbangan langsung KJT–SUB");
         Bi("KJT",     "NGU",     TransportMode.Flight,  980_000m,  95, DataQuality.Estimated, "Penerbangan langsung KJT–DPS");
         Bi("YIA",     "NGU",     TransportMode.Flight,  850_000m,  80, DataQuality.Estimated, "Penerbangan langsung YIA–DPS");
         Bi("SUB",     "NGU",     TransportMode.Flight,  620_000m,  60, DataQuality.Estimated, "Penerbangan langsung SUB–DPS");
+        Bi("SUB",     "LOP",     TransportMode.Flight,  720_000m,  65, DataQuality.Estimated, "Penerbangan langsung SUB–LOP");
+        Bi("NGU",     "LOP",     TransportMode.Flight,  480_000m,  35, DataQuality.Estimated, "Penerbangan langsung DPS–LOP");
         Bi("NGU",     "DPS",     TransportMode.Bus,      20_000m,  70, DataQuality.Verified,  "Trans Metro Dewata (Bandara–Mengwi)");
 
         db.Connections.AddRange(connections);

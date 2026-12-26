@@ -242,7 +242,8 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
         {
             var consolidated = ConsolidateContinuousLegs(lbl.Legs, graph, virtualPlaceMap);
             var journey = new Journey(consolidated);
-            var sig = string.Join('|', consolidated.Select(l => $"{l.FromPlaceId}-{l.Mode}-{l.ToPlaceId}"));
+            var sig = string.Join('|', consolidated.Select(l =>
+                $"{l.FromPlaceId}-{l.Mode}-{l.ToPlaceId}-{l.FareRupiah}-{(int)Math.Round(l.Duration.TotalMinutes)}"));
             if (!uniqueBySig.ContainsKey(sig))
                 uniqueBySig[sig] = journey;
         }

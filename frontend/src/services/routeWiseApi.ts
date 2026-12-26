@@ -1,6 +1,7 @@
 import { PREVIEW_HUBS } from '../data/previewNetwork';
 import {
   assessLegFareRisk,
+  canConnectByLand,
   estimateOjekFareRupiah,
   estimateWalkMinutes,
   haversineKm,
@@ -190,40 +191,45 @@ export class RouteWiseApi {
       destination.latitude,
       destination.longitude
     );
-    if (straightKm <= 48) {
+    if (
+      straightKm <= 48 &&
+      canConnectByLand(origin.latitude, origin.longitude, destination.latitude, destination.longitude)
+    ) {
       const direct = getFastRoadEstimate(
         origin.latitude,
         origin.longitude,
         destination.latitude,
         destination.longitude
       );
-      if (direct.distanceKm <= 2.2) {
-        extraConnections.push({
-          fromPlaceId: origin.id,
-          toPlaceId: destination.id,
-          mode: 'Walk',
-          fareRupiah: 0,
-          minutes: estimateWalkMinutes(direct.distanceKm),
-          boardingBufferMinutes: 0,
-          fareQuality: 'Verified',
-          note: `Jalan kaki langsung ${direct.distanceKm.toFixed(1)} km`,
-          geometry: direct.geometry,
-        });
-      }
-      if (direct.distanceKm <= 65) {
-        extraConnections.push({
-          fromPlaceId: origin.id,
-          toPlaceId: destination.id,
-          mode: 'Ojek',
-          fareRupiah: estimateOjekFareRupiah(direct.distanceKm),
-          minutes: direct.durationMinutes,
-          boardingBufferMinutes: 0,
-          fareQuality: 'Estimated',
-          note: direct.viaOsrm
-            ? `GoRide / GrabBike langsung · ${direct.distanceKm.toFixed(1)} km`
-            : `GoRide / GrabBike langsung · ~${direct.distanceKm.toFixed(1)} km`,
-          geometry: direct.geometry,
-        });
+      if (!direct.crossesWater) {
+        if (direct.distanceKm <= 2.2) {
+          extraConnections.push({
+            fromPlaceId: origin.id,
+            toPlaceId: destination.id,
+            mode: 'Walk',
+            fareRupiah: 0,
+            minutes: estimateWalkMinutes(direct.distanceKm),
+            boardingBufferMinutes: 0,
+            fareQuality: 'Verified',
+            note: `Jalan kaki langsung ${direct.distanceKm.toFixed(1)} km`,
+            geometry: direct.geometry,
+          });
+        }
+        if (direct.distanceKm <= 65) {
+          extraConnections.push({
+            fromPlaceId: origin.id,
+            toPlaceId: destination.id,
+            mode: 'Ojek',
+            fareRupiah: estimateOjekFareRupiah(direct.distanceKm),
+            minutes: direct.durationMinutes,
+            boardingBufferMinutes: 0,
+            fareQuality: 'Estimated',
+            note: direct.viaOsrm
+              ? `GoRide / GrabBike langsung · ${direct.distanceKm.toFixed(1)} km`
+              : `GoRide / GrabBike langsung · ~${direct.distanceKm.toFixed(1)} km`,
+            geometry: direct.geometry,
+          });
+        }
       }
     }
 
@@ -244,10 +250,15 @@ export class RouteWiseApi {
       });
     }
 
+    const notice =
+      journeys.length === 0
+        ? 'Rute darat/penyeberangan belum tersedia untuk lokasi ini. Cakupan aktif RouteWise saat ini meliputi Jawa, Bali, Karimunjawa, Nusa Penida, Lombok, dan Lampung (Selat Sunda).'
+        : null;
+
     return {
       journeys,
       mode: 'preview',
-      notice: null,
+      notice,
     };
   }
 }

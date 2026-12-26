@@ -50,6 +50,8 @@ function getActionHeadline(leg: JourneyLeg): string {
     case 'Whoosh':
       return 'Naik Kereta Cepat Whoosh';
     case 'Ferry':
+      if (note.includes('fast boat')) return 'Naik Fast Boat';
+      if (note.includes('kapal cepat') || note.includes('express')) return 'Naik Kapal Cepat';
       return 'Naik Kapal Feri ASDP';
     case 'Flight':
       return 'Terbang dengan Pesawat';

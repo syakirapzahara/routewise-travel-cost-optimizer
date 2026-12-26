@@ -60,6 +60,51 @@ public static class FareModels
         Math.Max(3, (int)Math.Round(distanceKm * 13.0));
 
     /// <summary>
+    /// Classifies coordinates into major Indonesian land/island zones so road-only modes
+    /// (Walk, Ojek) are NEVER allowed to jump across open sea straits (e.g. Java <-> Karimunjawa,
+    /// Java <-> Bali, Bali <-> Nusa Penida, Bali <-> Lombok, Java <-> Sumatra).
+    /// </summary>
+    public static string GetIslandZone(double lat, double lon)
+    {
+        // Karimunjawa archipelago (Java Sea)
+        if (lat is >= -6.08 and <= -5.65 && lon is >= 110.20 and <= 110.70)
+            return "Karimunjawa";
+
+        // Nusa Penida / Lembongan / Ceningan
+        if (lat is >= -8.86 and <= -8.64 && lon is >= 115.40 and <= 115.66)
+            return "NusaPenida";
+
+        // Lombok
+        if (lat is >= -9.05 and <= -8.15 && lon is >= 115.78 and <= 116.82)
+            return "Lombok";
+
+        // Bali mainland
+        if (lat is >= -8.88 and <= -8.04 && lon is >= 114.42 and <= 115.72)
+            return "Bali";
+
+        // Sumatra (west of Sunda Strait)
+        if (lon < 105.87 && lat > -6.00)
+            return "Sumatra";
+        if (lon < 105.10)
+            return "Sumatra";
+
+        // Java mainland (including Madura bridge corridor)
+        if (lat is >= -8.85 and <= -5.85 && lon is >= 105.05 and <= 114.42)
+            return "Java";
+
+        return "Other";
+    }
+
+    public static bool CanConnectByLand(double lat1, double lon1, double lat2, double lon2)
+    {
+        var z1 = GetIslandZone(lat1, lon1);
+        var z2 = GetIslandZone(lat2, lon2);
+        if (z1 == "Other" || z2 == "Other")
+            return HaversineKm(lat1, lon1, lat2, lon2) <= 25.0;
+        return string.Equals(z1, z2, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Computes an honest worst-case / peak-season upper bound (IDR) so users are never
     /// misled by optimistic base fares during rain surges, peak hours, or high-demand train/flight tiers.
     /// </summary>

@@ -1,6 +1,7 @@
 import {
   assessLegFareRisk,
   calibrateUrbanOjekMinutes,
+  canConnectByLand,
   estimateOjekFareRupiah,
   estimateWalkMinutes,
   haversineKm,
@@ -8,13 +9,16 @@ import {
 import { attachParetoMetadata } from '../engine/paretoPlanner';
 import type { HubType, JourneyLeg, JourneyOption, PlacePoint } from '../types/transit';
 
-const OSRM_TIMEOUT_MS = 2200;
+const OSRM_TIMEOUT_MS = 2300;
+const MAX_FALLBACK_OJEK_STRAIGHT_KM = 45;
+const MAX_VALID_OJEK_ROAD_KM = 70;
 
 export interface RoadMetrics {
   distanceKm: number;
   durationMinutes: number;
   geometry: [number, number][] | null;
   viaOsrm: boolean;
+  crossesWater: boolean;
 }
 
 const roadCache = new Map<string, RoadMetrics>();
@@ -60,6 +64,7 @@ export function getFastRoadEstimate(
     durationMinutes: calibrateUrbanOjekMinutes(estKm, null),
     geometry: null,
     viaOsrm: false,
+    crossesWater: !canConnectByLand(fromLat, fromLon, toLat, toLon),
   };
 }
 
@@ -80,18 +85,23 @@ export async function getRoadMetrics(
   signal?.addEventListener('abort', onAbort, { once: true });
 
   try {
-    const url = `https://router.project-osrm.org/route/v1/driving/${fromLon.toFixed(5)},${fromLat.toFixed(5)};${toLon.toFixed(5)},${toLat.toFixed(5)}?overview=simplified&geometries=geojson`;
+    // Request steps=true so we detect OSM route=ferry water crossings and NEVER mislabel them as Ojek!
+    const url = `https://router.project-osrm.org/route/v1/driving/${fromLon.toFixed(5)},${fromLat.toFixed(5)};${toLon.toFixed(5)},${toLat.toFixed(5)}?overview=simplified&geometries=geojson&steps=true`;
     const res = await fetch(url, { signal: controller.signal });
     if (res.ok) {
       const data = await res.json();
       const route = data?.routes?.[0];
       if (route && Number.isFinite(route.distance) && Number.isFinite(route.duration)) {
+        const steps: Array<{ mode?: string }> = (route.legs ?? []).flatMap(
+          (l: { steps?: Array<{ mode?: string }> }) => l.steps ?? []
+        );
+        const crossesWater = steps.some((s) => (s.mode ?? '').toLowerCase() === 'ferry');
         const distanceKm = Math.max(0.15, route.distance / 1000);
         const durationMinutes = calibrateUrbanOjekMinutes(distanceKm, route.duration / 60);
         const geometry: [number, number][] | null = Array.isArray(route.geometry?.coordinates)
           ? route.geometry.coordinates.map(([lng, lat]: [number, number]) => [lat, lng])
           : null;
-        const result: RoadMetrics = { distanceKm, durationMinutes, geometry, viaOsrm: true };
+        const result: RoadMetrics = { distanceKm, durationMinutes, geometry, viaOsrm: true, crossesWater };
         roadCache.set(key, result);
         return result;
       }
@@ -111,9 +121,9 @@ export async function getRoadMetrics(
 }
 
 /**
- * Synchronous Phase-1 access leg builder (0 ms network wait!).
- * Uses cached live OSRM metrics immediately when available, or calibrated road estimates
- * so routes render instantaneously before background OSRM street refinement.
+ * Synchronous Phase-1 access leg builder (0 ms network wait).
+ * Enforces island-zone land-only guard AND realistic max motorcycle distance so
+ * Ojek Online NEVER crosses the sea or travels 100+ km to a distant hub.
  */
 export function buildInstantAccessLegs(
   customPoint: PlacePoint,
@@ -122,6 +132,7 @@ export function buildInstantAccessLegs(
   maxCandidates = 10
 ): JourneyLeg[] {
   const ranked = hubs
+    .filter((hub) => canConnectByLand(customPoint.latitude, customPoint.longitude, hub.latitude, hub.longitude))
     .map((hub) => ({
       hub,
       straightKm: haversineKm(customPoint.latitude, customPoint.longitude, hub.latitude, hub.longitude),
@@ -144,8 +155,14 @@ export function buildInstantAccessLegs(
     if (selected.length >= maxCandidates) break;
   }
 
+  // Only allow fallback to nearest same-island hub within realistic Ojek distance (<= 45 km)
   if (selected.length === 0 && ranked.length > 0) {
-    selected.push(...ranked.slice(0, 2).map((r) => r.hub));
+    selected.push(
+      ...ranked
+        .filter((r) => r.straightKm <= MAX_FALLBACK_OJEK_STRAIGHT_KM)
+        .slice(0, 2)
+        .map((r) => r.hub)
+    );
   }
 
   const legs: JourneyLeg[] = [];
@@ -153,6 +170,8 @@ export function buildInstantAccessLegs(
     const fromPt = direction === 'from' ? customPoint : hub;
     const toPt = direction === 'from' ? hub : customPoint;
     const road = getFastRoadEstimate(fromPt.latitude, fromPt.longitude, toPt.latitude, toPt.longitude);
+    if (road.crossesWater || road.distanceKm > MAX_VALID_OJEK_ROAD_KM) continue;
+
     const kmLabel = `${road.distanceKm.toFixed(1)} km`;
 
     if (road.distanceKm <= 1.8) {
@@ -189,9 +208,9 @@ export function buildInstantAccessLegs(
 
 /**
  * Phase-2 progressive OSRM refinement:
- * Fetches real street geometry + exact distance ONLY for the few unique Ojek/Walk
- * legs actually present in the displayed top Pareto routes (typically 2-5 requests
- * instead of 21 burst requests!).
+ * Fetches real street geometry + exact distance ONLY for the displayed Ojek/Walk legs,
+ * and AUTOMATICALLY drops any journey whose Ojek/Walk leg turns out to cross water (mode=ferry)
+ * or exceeds realistic motorcycle distance!
  */
 export async function refineJourneysWithOsrm(
   journeys: JourneyOption[],
@@ -229,11 +248,20 @@ export async function refineJourneysWithOsrm(
 
   if (signal?.aborted) return null;
 
-  const updated = journeys.map((journey): JourneyOption => {
+  const validJourneys: JourneyOption[] = [];
+
+  for (const journey of journeys) {
+    let invalid = false;
     let changed = false;
+
     const newLegs = journey.legs.map((leg) => {
       const m = metricsByPair.get(`${leg.fromPlaceId}->${leg.toPlaceId}`);
-      if (!m || !m.viaOsrm) return leg;
+      if (!m) return leg;
+      if (m.crossesWater || (leg.mode === 'Ojek' && m.distanceKm > MAX_VALID_OJEK_ROAD_KM)) {
+        invalid = true;
+        return leg;
+      }
+      if (!m.viaOsrm) return leg;
       changed = true;
       const kmLabel = `${m.distanceKm.toFixed(1)} km`;
       if (leg.mode === 'Walk') {
@@ -259,14 +287,19 @@ export async function refineJourneysWithOsrm(
       };
     });
 
-    if (!changed) return journey;
+    if (invalid) continue;
+
+    if (!changed) {
+      validJourneys.push(journey);
+      continue;
+    }
 
     const totalFareRupiah = newLegs.reduce((s, l) => s + l.fareRupiah, 0);
     const totalMaxFareRupiah = newLegs.reduce((s, l) => s + (l.fareMaxRupiah ?? l.fareRupiah), 0);
     const inVehicleMinutes = newLegs.reduce((s, l) => s + l.minutes, 0);
     const transferBufferMinutes = newLegs.reduce((s, l) => s + l.boardingBufferMinutes, 0);
 
-    return {
+    validJourneys.push({
       ...journey,
       totalFareRupiah,
       totalMaxFareRupiah,
@@ -274,8 +307,8 @@ export async function refineJourneysWithOsrm(
       transferBufferMinutes,
       totalMinutes: inVehicleMinutes + transferBufferMinutes,
       legs: newLegs,
-    };
-  });
+    });
+  }
 
-  return attachParetoMetadata(updated);
+  return attachParetoMetadata(validJourneys);
 }
