@@ -381,8 +381,8 @@ export const TransitMap = memo(function TransitMap({
       if (corridorKey !== lastCorridorKeyRef.current) {
         lastCorridorKeyRef.current = corridorKey;
         map.fitBounds(boundsRef.current, {
-          paddingTopLeft: [68, 108],
-          paddingBottomRight: [148, 68],
+          paddingTopLeft: [84, 108],
+          paddingBottomRight: [160, 72],
           maxZoom: 13,
           animate: true,
         });

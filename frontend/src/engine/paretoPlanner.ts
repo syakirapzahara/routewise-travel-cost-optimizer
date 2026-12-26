@@ -2,7 +2,7 @@ import { BOARDING_BUFFER_MINUTES } from '../config/transitConfig';
 import { PREVIEW_CONNECTIONS } from '../data/previewNetwork';
 import type { DataQuality, JourneyLeg, JourneyOption, PlacePoint, TransportMode } from '../types/transit';
 import { formatDuration, formatShortRupiah } from '../utils/format';
-import { assessLegFareRisk, haversineKm } from './fareModels';
+import { assessLegFareRisk, haversineKm, MAX_WALK_MINUTES } from './fareModels';
 
 // Pre-index static preview network once at module load (zero per-search rebuild cost)
 const BASE_ADJACENCY = new Map<string, JourneyLeg[]>();
@@ -263,6 +263,7 @@ export function findParetoPreviewRoutes(
         const leg = group[e];
         if (!allowedModes.has(leg.mode)) continue;
         if (leg.fareQuality === 'Unavailable') continue;
+        if (leg.mode === 'Walk' && leg.minutes > MAX_WALK_MINUTES) continue;
         if (hasVisited(current, leg.toPlaceId)) continue;
 
         const prevLeg = current.leg;

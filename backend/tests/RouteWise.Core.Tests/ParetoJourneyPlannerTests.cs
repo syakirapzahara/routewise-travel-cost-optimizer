@@ -110,4 +110,24 @@ public class ParetoJourneyPlannerTests
         // Jatinangor -> Stasiun Rancaekek (both Java) CAN connect by land
         Assert.True(FareModels.CanConnectByLand(-6.9334, 107.7722, -6.9598, 107.7568));
     }
+
+    [Fact]
+    public void Rejects_walking_over_30_minutes_and_prefers_ojek()
+    {
+        Assert.True(FareModels.IsWalkable(2.0));   // ~26 min <= 30 min
+        Assert.False(FareModels.IsWalkable(2.5));  // ~33 min > 30 min
+
+        var graph = new TransportGraph();
+        graph.AddPlace(new Place("A", "Asal", "Jakarta", -6.1754, 106.8272, HubType.ExactLocation));
+        graph.AddPlace(new Place("B", "Stasiun", "Jakarta", -6.1950, 106.8450, HubType.TrainStation));
+
+        // 35-minute walk must be ignored so Ojek is recommended instead
+        graph.AddConnection(new Connection("A", "B", TransportMode.Walk, 0m, TimeSpan.FromMinutes(35), DataQuality.Verified));
+        graph.AddConnection(new Connection("A", "B", TransportMode.Ojek, 14_000m, TimeSpan.FromMinutes(11), DataQuality.Estimated));
+
+        var routes = new ParetoJourneyPlanner().FindParetoRoutes(graph, "A", "B");
+
+        Assert.Single(routes);
+        Assert.Equal(TransportMode.Ojek, routes[0].Legs[0].Mode);
+    }
 }

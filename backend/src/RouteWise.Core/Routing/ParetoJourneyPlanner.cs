@@ -139,6 +139,9 @@ public sealed class ParetoJourneyPlanner : IParetoJourneyPlanner
                 if (leg.FareQuality == DataQuality.Unavailable || leg.FareRupiah is null || leg.FareRupiah < 0m)
                     continue;
 
+                if (leg.Mode == TransportMode.Walk && leg.Duration.TotalMinutes > FareModels.MaxWalkMinutes)
+                    continue;
+
                 if (current.Visited.Contains(leg.ToPlaceId))
                     continue;
 

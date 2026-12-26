@@ -39,8 +39,14 @@ export function calibrateUrbanOjekMinutes(
   return Math.max(6, Math.round(Math.max(urbanSpeedMins, scaledOsrm) + 3));
 }
 
+export const MAX_WALK_MINUTES = 30;
+
 export function estimateWalkMinutes(distanceKm: number): number {
   return Math.max(3, Math.round(distanceKm * 13));
+}
+
+export function isWalkable(distanceKm: number): boolean {
+  return estimateWalkMinutes(distanceKm) <= MAX_WALK_MINUTES;
 }
 
 export type IslandZone = 'Java' | 'Karimunjawa' | 'Bali' | 'NusaPenida' | 'Lombok' | 'Sumatra' | 'Other';

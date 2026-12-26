@@ -5,9 +5,11 @@ import {
   estimateOjekFareRupiah,
   estimateWalkMinutes,
   haversineKm,
+  isWalkable,
+  MAX_WALK_MINUTES,
 } from '../engine/fareModels';
-import { attachParetoMetadata } from '../engine/paretoPlanner';
-import type { HubType, JourneyLeg, JourneyOption, PlacePoint } from '../types/transit';
+import { attachParetoMetadata, computeOverallQuality, computeSignature } from '../engine/paretoPlanner';
+import type { HubType, JourneyLeg, JourneyOption, PlacePoint, TransportMode } from '../types/transit';
 
 const OSRM_TIMEOUT_MS = 2300;
 const MAX_FALLBACK_OJEK_STRAIGHT_KM = 45;
@@ -174,7 +176,7 @@ export function buildInstantAccessLegs(
 
     const kmLabel = `${road.distanceKm.toFixed(1)} km`;
 
-    if (road.distanceKm <= 1.8) {
+    if (isWalkable(road.distanceKm)) {
       legs.push({
         fromPlaceId: fromPt.id,
         toPlaceId: toPt.id,
@@ -215,6 +217,7 @@ export function buildInstantAccessLegs(
 export async function refineJourneysWithOsrm(
   journeys: JourneyOption[],
   placesById: Map<string, PlacePoint>,
+  allowedModes?: Set<TransportMode>,
   signal?: AbortSignal
 ): Promise<JourneyOption[] | null> {
   const pairMap = new Map<string, { from: PlacePoint; to: PlacePoint }>();
@@ -248,7 +251,8 @@ export async function refineJourneysWithOsrm(
 
   if (signal?.aborted) return null;
 
-  const validJourneys: JourneyOption[] = [];
+  const ojekAllowed = !allowedModes || allowedModes.has('Ojek');
+  const uniqueMap = new Map<string, JourneyOption>();
 
   for (const journey of journeys) {
     let invalid = false;
@@ -265,9 +269,33 @@ export async function refineJourneysWithOsrm(
       changed = true;
       const kmLabel = `${m.distanceKm.toFixed(1)} km`;
       if (leg.mode === 'Walk') {
+        const walkMins = estimateWalkMinutes(m.distanceKm);
+        // Never recommend walking > 30 minutes: upgrade to Ojek Online instead
+        if (walkMins > MAX_WALK_MINUTES) {
+          if (!ojekAllowed || m.distanceKm > MAX_VALID_OJEK_ROAD_KM) {
+            invalid = true;
+            return leg;
+          }
+          const newFare = estimateOjekFareRupiah(m.distanceKm);
+          const risk = assessLegFareRisk('Ojek', newFare, 'Estimated', null);
+          return {
+            ...leg,
+            mode: 'Ojek' as const,
+            fareRupiah: newFare,
+            fareMaxRupiah: risk.maxFareRupiah,
+            fareRiskNote: risk.reason,
+            minutes: m.durationMinutes,
+            boardingBufferMinutes: 4,
+            fareQuality: 'Estimated' as const,
+            note: leg.note?.includes('langsung')
+              ? `GoRide / GrabBike langsung · ${kmLabel}`
+              : `Est. GoRide / GrabBike · ${kmLabel}`,
+            geometry: m.geometry,
+          };
+        }
         return {
           ...leg,
-          minutes: estimateWalkMinutes(m.distanceKm),
+          minutes: walkMins,
           note: leg.note?.includes('langsung') ? `Jalan kaki langsung ${kmLabel}` : `Jalan kaki ${kmLabel}`,
           geometry: m.geometry,
         };
@@ -289,26 +317,50 @@ export async function refineJourneysWithOsrm(
 
     if (invalid) continue;
 
-    if (!changed) {
-      validJourneys.push(journey);
-      continue;
+    const updatedJourney: JourneyOption = !changed
+      ? journey
+      : (() => {
+          const totalFareRupiah = newLegs.reduce((s, l) => s + l.fareRupiah, 0);
+          const totalMaxFareRupiah = newLegs.reduce((s, l) => s + (l.fareMaxRupiah ?? l.fareRupiah), 0);
+          const inVehicleMinutes = newLegs.reduce((s, l) => s + l.minutes, 0);
+          const transferBufferMinutes = newLegs.reduce((s, l) => s + l.boardingBufferMinutes, 0);
+          return {
+            ...journey,
+            signature: computeSignature(newLegs),
+            totalFareRupiah,
+            totalMaxFareRupiah,
+            inVehicleMinutes,
+            transferBufferMinutes,
+            totalMinutes: inVehicleMinutes + transferBufferMinutes,
+            overallQuality: computeOverallQuality(newLegs),
+            legs: newLegs,
+          };
+        })();
+
+    const existing = uniqueMap.get(updatedJourney.signature);
+    if (!existing || updatedJourney.totalMinutes < existing.totalMinutes) {
+      uniqueMap.set(updatedJourney.signature, updatedJourney);
     }
-
-    const totalFareRupiah = newLegs.reduce((s, l) => s + l.fareRupiah, 0);
-    const totalMaxFareRupiah = newLegs.reduce((s, l) => s + (l.fareMaxRupiah ?? l.fareRupiah), 0);
-    const inVehicleMinutes = newLegs.reduce((s, l) => s + l.minutes, 0);
-    const transferBufferMinutes = newLegs.reduce((s, l) => s + l.boardingBufferMinutes, 0);
-
-    validJourneys.push({
-      ...journey,
-      totalFareRupiah,
-      totalMaxFareRupiah,
-      inVehicleMinutes,
-      transferBufferMinutes,
-      totalMinutes: inVehicleMinutes + transferBufferMinutes,
-      legs: newLegs,
-    });
   }
 
-  return attachParetoMetadata(validJourneys);
+  const candidates = Array.from(uniqueMap.values());
+  // Re-run Pareto dominance pruning after OSRM updates / Walk->Ojek upgrades so strictly worse routes are removed
+  const nonDominated = candidates.filter(
+    (c, idx) =>
+      !candidates.some(
+        (o, oIdx) =>
+          oIdx !== idx &&
+          o.totalFareRupiah <= c.totalFareRupiah &&
+          o.totalMinutes <= c.totalMinutes &&
+          o.transferCount <= c.transferCount &&
+          (o.totalFareRupiah < c.totalFareRupiah ||
+            o.totalMinutes < c.totalMinutes ||
+            o.transferCount < c.transferCount)
+      )
+  );
+
+  const ordered = nonDominated.sort(
+    (a, b) => a.totalFareRupiah - b.totalFareRupiah || a.totalMinutes - b.totalMinutes
+  );
+  return attachParetoMetadata(ordered);
 }

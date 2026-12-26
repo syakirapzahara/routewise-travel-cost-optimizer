@@ -5,6 +5,7 @@ import {
   estimateOjekFareRupiah,
   estimateWalkMinutes,
   haversineKm,
+  isWalkable,
 } from '../engine/fareModels';
 import { computeSignature, findParetoPreviewRoutes } from '../engine/paretoPlanner';
 import type { JourneyLeg, JourneyOption, PlacePoint, TransportMode } from '../types/transit';
@@ -202,7 +203,7 @@ export class RouteWiseApi {
         destination.longitude
       );
       if (!direct.crossesWater) {
-        if (direct.distanceKm <= 2.2) {
+        if (isWalkable(direct.distanceKm)) {
           extraConnections.push({
             fromPlaceId: origin.id,
             toPlaceId: destination.id,
@@ -243,7 +244,7 @@ export class RouteWiseApi {
 
     // Phase 2: Progressively refine ONLY displayed access legs with live OSRM road geometry in background
     if (onRefined && journeys.length > 0 && !signal?.aborted) {
-      refineJourneysWithOsrm(journeys, placesById, signal).then((refined) => {
+      refineJourneysWithOsrm(journeys, placesById, allowedModes, signal).then((refined) => {
         if (refined && !signal?.aborted) {
           onRefined(refined);
         }

@@ -115,7 +115,7 @@ public sealed class JourneyService : IJourneyService
 
             if (!direct.CrossesWater)
             {
-                if (direct.DistanceKm <= 2.2)
+                if (FareModels.IsWalkable(direct.DistanceKm))
                 {
                     virtualConnections.Add(new Connection(
                         origin.Id,
@@ -230,7 +230,7 @@ public sealed class JourneyService : IJourneyService
             if (road.CrossesWater || road.DistanceKm > 70.0)
                 return (Legs: legs, Live: road.ViaLiveRouter);
 
-            if (road.DistanceKm <= 1.8)
+            if (FareModels.IsWalkable(road.DistanceKm))
             {
                 legs.Add(new Connection(
                     fromPt.Id,

@@ -56,8 +56,17 @@ public static class FareModels
         return Math.Max(6, (int)Math.Round(Math.Max(urbanSpeedMins, scaledOsrmMins) + 3.0));
     }
 
+    public const int MaxWalkMinutes = 30;
+
     public static int EstimateWalkMinutes(double distanceKm) =>
         Math.Max(3, (int)Math.Round(distanceKm * 13.0));
+
+    /// <summary>
+    /// Walking is only recommended when total walking time is <= 30 minutes;
+    /// longer distances should use Ojek Online instead.
+    /// </summary>
+    public static bool IsWalkable(double distanceKm) =>
+        EstimateWalkMinutes(distanceKm) <= MaxWalkMinutes;
 
     /// <summary>
     /// Classifies coordinates into major Indonesian land/island zones so road-only modes
